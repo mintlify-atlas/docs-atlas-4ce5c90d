@@ -1,0 +1,144 @@
+{
+  "projectType": "general",
+  "projectName": "Power Options",
+  "projectDescription": "Most feature-complete Linux GUI power management solution for laptops and desktops",
+  "theme": "aspen",
+  "primaryColor": "#4CAF50",
+  "lightColor": "#81C784",
+  "darkColor": "#2E7D32",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "core-concepts/profiles",
+              "core-concepts/daemon-architecture",
+              "core-concepts/frontend-options"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/config-file",
+              "configuration/profile-settings",
+              "configuration/power-saving-options"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/creating-custom-profiles",
+              "guides/profile-switching",
+              "guides/system-integration",
+              "guides/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Features",
+        "groups": [
+          {
+            "group": "Power Management",
+            "pages": [
+              "features/cpu-management",
+              "features/gpu-management",
+              "features/sleep-settings",
+              "features/network-radio"
+            ]
+          },
+          {
+            "group": "Hardware Control",
+            "pages": [
+              "features/pci-usb-sata",
+              "features/screen-brightness",
+              "features/audio-settings",
+              "features/rapl-settings"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "D-Bus Interface",
+            "pages": [
+              "api/overview",
+              "api/control-interface",
+              "api/system-info-interface"
+            ]
+          },
+          {
+            "group": "CLI Commands",
+            "pages": [
+              "api/daemon-manager",
+              "api/cli-reference"
+            ]
+          },
+          {
+            "group": "Configuration Schema",
+            "pages": [
+              "api/config-schema",
+              "api/profile-schema"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/contributing",
+              "development/building-from-source",
+              "development/architecture"
+            ]
+          },
+          {
+            "group": "Frontend Development",
+            "pages": [
+              "development/gtk-frontend",
+              "development/webview-frontend"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multiple power profiles with intelligent auto-generation",
+    "GTK and WebView frontends for different user needs",
+    "Comprehensive CPU and GPU power management",
+    "Per-core CPU frequency and governor control",
+    "Network, Bluetooth, WiFi, and NFC radio management",
+    "PCI, USB, and SATA power control",
+    "Intel RAPL (Running Average Power Limit) settings",
+    "System sleep and screen timeout configuration",
+    "D-Bus communication for external integration",
+    "TOML-based configuration with profile inheritance"
+  ],
+  "publicApiSurface": [
+    "io.github.thealexdev23.power_daemon.control D-Bus interface",
+    "io.github.thealexdev23.power_daemon.system_info D-Bus interface",
+    "power-daemon-mgr CLI tool",
+    "Profile TOML schema (Sleep, CPU, GPU, Network, etc.)",
+    "Config TOML schema",
+    "Profile generator API",
+    "SystemInfo struct",
+    "ControlClient",
+    "SystemInfoClient"
+  ]
+}
