@@ -1,0 +1,151 @@
+---
+title: Sleep Settings
+description: Configure screen turn-off timeout and automatic system suspend
+---
+
+The `SleepSettings` struct controls when your screen turns off and when the system suspends due to inactivity.
+
+## Screen Turn Off Timeout
+
+Automatically turn off the screen after a period of inactivity:
+
+```toml
+[sleep_settings]
+turn_off_screen_after = 5  # Minutes
+```
+
+<Info>
+Time values are specified in **minutes** but converted to seconds internally for the xset command.
+</Info>
+
+### How It Works
+
+Screen timeout uses the `xset` command to configure DPMS (Display Power Management Signaling):
+
+```bash
+xset dpms <seconds> <seconds> <seconds>
+```
+
+The three values control standby, suspend, and off timeouts respectively. Power Options sets all three to the same value.
+
+### Disabling Screen Timeout
+
+To disable automatic screen turn-off, omit the setting or set it to `None`:
+
+```toml
+[sleep_settings]
+# turn_off_screen_after not set - DPMS disabled
+```
+
+When no timeout is configured, Power Options runs `xset -dpms` to disable DPMS.
+
+## System Suspend Timeout
+
+Automatically suspend the system after a period of inactivity:
+
+```toml
+[sleep_settings]
+suspend_after = 15  # Minutes
+```
+
+### How It Works
+
+System suspend uses `xautolock` to monitor user activity:
+
+```bash
+xautolock -time <minutes> -locker 'systemctl suspend'
+```
+
+When the timeout is reached, the system executes `systemctl suspend`.
+
+<Note>
+Power Options manages the xautolock process lifecycle. When switching profiles or applying new settings, any previous xautolock instance is automatically terminated before starting a new one.
+</Note>
+
+### Disabling Suspend Timeout
+
+To disable automatic suspend, omit the setting:
+
+```toml
+[sleep_settings]
+# suspend_after not set - no automatic suspend
+```
+
+## Complete Examples
+
+### Aggressive Power Saving
+
+```toml
+[sleep_settings]
+turn_off_screen_after = 2
+suspend_after = 5
+```
+
+Screen turns off after 2 minutes, system suspends after 5 minutes of inactivity.
+
+### Balanced
+
+```toml
+[sleep_settings]
+turn_off_screen_after = 5
+suspend_after = 15
+```
+
+Screen turns off after 5 minutes, system suspends after 15 minutes.
+
+### Screen Only
+
+```toml
+[sleep_settings]
+turn_off_screen_after = 10
+# No automatic suspend
+```
+
+Only controls screen timeout, never auto-suspends.
+
+### No Automatic Sleep
+
+```toml
+[sleep_settings]
+# Both settings omitted - no automatic power management
+```
+
+Neither screen turn-off nor system suspend are triggered automatically.
+
+## Required Dependencies
+
+Sleep settings require these external tools:
+
+- **xset** - For screen DPMS control (turn_off_screen_after)
+- **xautolock** - For monitoring inactivity and triggering suspend (suspend_after)
+
+<Info>
+If a required tool is not installed, Power Options will log an error and skip that particular setting without affecting other configurations.
+</Info>
+
+## X11 Requirement
+
+<Note>
+Both `xset` and `xautolock` are X11 tools. These settings work on X11 sessions only. Wayland support for screen and suspend timeout is not currently available.
+</Note>
+
+## Profile Switching Behavior
+
+When switching between profiles:
+
+1. The previous `xautolock` instance is killed using `xautolock -exit`
+2. The process is waited on to ensure clean termination
+3. New settings are applied based on the active profile
+
+This ensures there are no conflicting xautolock instances running simultaneously.
+
+## Implementation Details
+
+Sleep settings are applied through:
+
+- **xset**: Run as graphical commands (executed in user's X session context)
+- **xautolock**: Started as a background process and tracked in `AUTOLOCK_INSTANCE` mutex
+- **systemctl suspend**: Invoked by xautolock when timeout is reached
+
+The implementation is located at:
+- profile.rs:187-250 - SleepSettings struct and apply logic

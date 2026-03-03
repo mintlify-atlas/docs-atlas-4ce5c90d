@@ -1,0 +1,306 @@
+---
+title: Creating Custom Profiles
+description: Learn how to create and customize power profiles to match your specific needs
+---
+
+## Overview
+
+Power Options allows you to create custom profiles beyond the default ones (Powersave++, Powersave, Balanced, Performance, Performance++). Custom profiles let you fine-tune power settings for specific use cases.
+
+## Profile Inheritance
+
+Custom profiles support inheritance through the `base_profile` field, allowing you to start with an existing profile and modify only the settings you need.
+
+### Available Base Profiles
+
+From profiles_generator.rs:20-28, the following base profile types are available:
+
+- `Superpowersave` ("Powersave++")
+- `Powersave`
+- `Balanced`
+- `Performance`
+- `Ultraperformance` ("Performance++")
+
+## Creating a Custom Profile
+
+<Steps>
+  <Step title="Create the profile file">
+    Create a new TOML file in `/etc/power-options/profiles/` with a descriptive name:
+    
+    ```bash
+    sudo nano /etc/power-options/profiles/my-custom-profile.toml
+    ```
+  </Step>
+
+  <Step title="Define basic profile structure">
+    Start with a profile name and optional base profile for inheritance:
+    
+    ```toml
+    profile_name = "My Custom Profile"
+    base_profile = "Balanced"
+    ```
+    
+    <Note>
+      Using `base_profile` means you inherit all settings from that profile and only need to specify what you want to change.
+    </Note>
+  </Step>
+
+  <Step title="Customize specific settings">
+    Override any inherited settings or add new ones. Here are some common examples:
+    
+    ### CPU Settings
+    
+    From profiles_generator.rs:175-281:
+    
+    ```toml
+    [cpu_settings]
+    mode = "active"  # For Intel/AMD processors
+    governor = "powersave"  # Options: powersave, conservative, ondemand, performance
+    energy_perf_ratio = "balance_power"  # Options: power, balance_power, default, balance_performance, performance
+    min_perf_pct = 0
+    max_perf_pct = 80  # Limit max CPU performance to 80%
+    boost = false  # Disable CPU boost
+    hwp_dyn_boost = false  # Intel-specific dynamic boost
+    ```
+    
+    ### Sleep Settings
+    
+    From profiles_generator.rs:150-173:
+    
+    ```toml
+    [sleep_settings]
+    turn_off_screen_after = 15  # Minutes
+    suspend_after = 30  # Minutes
+    ```
+    
+    ### Radio Settings
+    
+    From profiles_generator.rs:283-298:
+    
+    ```toml
+    [radio_settings]
+    block_wifi = false
+    block_nfc = true  # Disable NFC to save power
+    block_bt = true  # Disable Bluetooth
+    ```
+    
+    ### Network Settings (Intel iwlwifi only)
+    
+    From profiles_generator.rs:300-343:
+    
+    ```toml
+    [network_settings]
+    disable_ethernet = false
+    disable_wifi_5 = false
+    disable_wifi_6 = false
+    disable_wifi_7 = true
+    enable_power_save = true
+    power_level = 3  # Range: 0-5
+    power_scheme = 2  # 1=performance, 2=balanced, 3=powersave
+    enable_uapsd = false
+    ```
+    
+    ### PCI Power Management
+    
+    From profiles_generator.rs:364-377:
+    
+    ```toml
+    [pci_settings]
+    enable_power_management = true
+    ```
+    
+    ### USB Power Management
+    
+    From profiles_generator.rs:379-394:
+    
+    ```toml
+    [usb_settings]
+    enable_pm = true
+    autosuspend_delay_ms = 2000  # Optional delay in milliseconds
+    ```
+    
+    ### SATA Link Power Management
+    
+    From profiles_generator.rs:396-407:
+    
+    ```toml
+    [sata_settings]
+    active_link_pm_policy = "med_power_with_dipm"  # Options: med_power_with_dipm, max_performance
+    ```
+    
+    ### Kernel Settings
+    
+    From profiles_generator.rs:409-432:
+    
+    ```toml
+    [kernel_settings]
+    disable_nmi_watchdog = true
+    vm_writeback = 30  # Seconds
+    laptop_mode = 5
+    ```
+    
+    ### GPU Settings (Intel)
+    
+    From profiles_generator.rs:474-520:
+    
+    ```toml
+    [gpu_settings]
+    intel_min = 300  # Minimum GPU frequency in MHz
+    intel_max = 1200  # Maximum GPU frequency in MHz
+    intel_boost = 1300  # Boost frequency in MHz
+    ```
+    
+    ### GPU Settings (AMD)
+    
+    From profiles_generator.rs:522-594:
+    
+    ```toml
+    [gpu_settings]
+    # For legacy AMD cards
+    amd_power_profile = "mid"  # Options: low, mid, default, high
+    
+    # For newer AMD/Radeon cards
+    amd_dpm_perf_level = "auto"  # Options: low, auto, high
+    amd_dpm_power_state = "balanced"  # Options: battery, balanced, performance
+    ```
+    
+    ### Audio Settings (Intel cards)
+    
+    From profiles_generator.rs:455-472:
+    
+    ```toml
+    [audio_settings]
+    idle_timeout = 10  # Seconds before audio device enters power saving
+    ```
+  </Step>
+
+  <Step title="Test the profile">
+    After creating your profile, refresh the daemon to load it:
+    
+    ```bash
+    sudo systemctl restart power-options
+    ```
+    
+    List available profiles to verify it was loaded:
+    
+    ```bash
+    power-daemon-mgr list-profiles
+    ```
+  </Step>
+
+  <Step title="Activate the profile">
+    Set your custom profile as an override:
+    
+    ```bash
+    power-daemon-mgr set-profile-override "My Custom Profile"
+    ```
+    
+    Or configure it as your default AC/Battery profile in the GUI frontends.
+  </Step>
+</Steps>
+
+## Complete Example: Custom Gaming Profile
+
+Here's a complete example of a custom profile optimized for gaming:
+
+```toml
+profile_name = "Gaming"
+base_profile = "Performance"
+
+# Keep screen on longer during gaming sessions
+[sleep_settings]
+turn_off_screen_after = 60
+suspend_after = 120
+
+# Maximum CPU performance
+[cpu_settings]
+mode = "active"
+governor = "performance"
+energy_perf_ratio = "performance"
+min_perf_pct = 50
+max_perf_pct = 100
+boost = true
+hwp_dyn_boost = true
+
+# Keep radios enabled for online gaming
+[radio_settings]
+block_wifi = false
+block_nfc = true
+block_bt = false
+
+# Maximum network performance
+[network_settings]
+disable_ethernet = false
+enable_power_save = false
+power_level = 5
+power_scheme = 1
+
+# Disable power management for peripherals
+[pci_settings]
+enable_power_management = false
+
+[usb_settings]
+enable_pm = false
+
+# Maximum storage performance
+[sata_settings]
+active_link_pm_policy = "max_performance"
+
+# Maximum GPU performance
+[gpu_settings]
+intel_min = 800
+intel_max = 1300
+intel_boost = 1400
+```
+
+## Custom Profile for Silent Operation
+
+Another example focusing on silent, cool operation:
+
+```toml
+profile_name = "Silent"
+base_profile = "Powersave"
+
+[cpu_settings]
+mode = "active"
+governor = "powersave"
+energy_perf_ratio = "power"
+min_perf_pct = 0
+max_perf_pct = 50  # Severely limit CPU to reduce heat and fan noise
+boost = false
+hwp_dyn_boost = false
+
+[gpu_settings]
+intel_min = 300
+intel_max = 600  # Keep GPU frequency low
+intel_boost = 700
+
+[kernel_settings]
+disable_nmi_watchdog = true
+vm_writeback = 60
+laptop_mode = 5
+```
+
+<Warning>
+  After creating or modifying profiles, always test them to ensure your system behaves as expected. Some settings may not be compatible with your hardware.
+</Warning>
+
+## Hardware-Specific Considerations
+
+### Network Settings
+
+From README.md:233, network configuration only works on Intel cards using the `iwlwifi` driver.
+
+### Audio Settings
+
+From README.md:237-238, audio configuration only works on Intel cards using `snd_hda_intel` or `snd_ac97_codec` modules.
+
+### GPU Settings
+
+From README.md:239-240, GPU configuration only works on Intel and AMD cards using `i915`, `amdgpu`, or `radeon` drivers/modules.
+
+## Next Steps
+
+- Learn about [profile switching](/guides/profile-switching) to manage when profiles are active
+- Configure [system integration](/guides/system-integration) for automatic profile management
+- Check [troubleshooting](/guides/troubleshooting) if you encounter issues

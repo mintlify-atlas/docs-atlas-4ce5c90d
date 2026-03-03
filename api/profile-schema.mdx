@@ -1,0 +1,528 @@
+---
+title: Profile Schema
+description: TOML profile schema for Power Options
+---
+
+Profile files define all power management settings for a specific power mode.
+
+## File Location
+
+```
+/etc/power-options/profiles/<profile_name>.toml
+```
+
+Examples:
+- `/etc/power-options/profiles/Performance.toml`
+- `/etc/power-options/profiles/Balanced.toml`
+- `/etc/power-options/profiles/Powersave.toml`
+
+## Profile Structure
+
+### Core Fields
+
+<ParamField path="profile_name" type="string" required>
+  Name of the profile
+  
+  Must match the filename (without `.toml` extension).
+</ParamField>
+
+<ParamField path="base_profile" type="string" optional>
+  Base profile type for defaults
+  
+  Options: `"Performance"`, `"Balanced"`, `"Powersave"`
+  
+  When set, missing fields inherit from the base profile.
+</ParamField>
+
+## Settings Sections
+
+A profile contains multiple settings sections:
+
+### sleep_settings
+
+Screen and suspend timeouts.
+
+<ParamField path="sleep_settings.turn_off_screen_after" type="integer" optional>
+  Minutes of inactivity before turning off screen
+  
+  Uses `xset dpms`. Set to `null` to disable.
+  
+  Example: `5` (5 minutes)
+</ParamField>
+
+<ParamField path="sleep_settings.suspend_after" type="integer" optional>
+  Minutes of inactivity before suspending system
+  
+  Uses `xautolock`. Set to `null` to disable.
+  
+  Example: `15` (15 minutes)
+</ParamField>
+
+### cpu_settings
+
+CPU frequency and power management.
+
+<ParamField path="cpu_settings.mode" type="string" optional>
+  Scaling driver mode
+  
+  - Intel: `"active"`, `"passive"`
+  - AMD: `"active"`, `"passive"`, `"guided"`
+  
+  Example: `"active"`
+</ParamField>
+
+<ParamField path="cpu_settings.governor" type="string" optional>
+  CPU frequency governor
+  
+  Common: `"powersave"`, `"performance"`, `"schedutil"`, `"ondemand"`, `"conservative"`
+  
+  Example: `"powersave"`
+</ParamField>
+
+<ParamField path="cpu_settings.energy_perf_ratio" type="string" optional>
+  Energy performance preference (EPP)
+  
+  Intel HWP: `"power"`, `"balance_power"`, `"balance_performance"`, `"performance"`
+  
+  On systems without EPP, automatically translated to EPB values.
+  
+  Example: `"balance_power"`
+</ParamField>
+
+<ParamField path="cpu_settings.min_freq" type="integer" optional>
+  Minimum CPU frequency in kHz
+  
+  Example: `400000` (400 MHz)
+</ParamField>
+
+<ParamField path="cpu_settings.max_freq" type="integer" optional>
+  Maximum CPU frequency in kHz
+  
+  Example: `4700000` (4.7 GHz)
+</ParamField>
+
+<ParamField path="cpu_settings.min_perf_pct" type="integer" optional>
+  Minimum P-state percentage (Intel only)
+  
+  Range: 0-100
+  
+  Example: `10`
+</ParamField>
+
+<ParamField path="cpu_settings.max_perf_pct" type="integer" optional>
+  Maximum P-state percentage (Intel only)
+  
+  Range: 0-100
+  
+  Example: `100`
+</ParamField>
+
+<ParamField path="cpu_settings.boost" type="boolean" optional>
+  Enable CPU boost (Turbo Boost / Precision Boost)
+  
+  Example: `true`
+</ParamField>
+
+<ParamField path="cpu_settings.hwp_dyn_boost" type="boolean" optional>
+  Enable Intel HWP dynamic boost (Intel only)
+  
+  Only works in active mode.
+  
+  Example: `false`
+</ParamField>
+
+### cpu_core_settings
+
+Per-core CPU settings.
+
+<ParamField path="cpu_core_settings.cores" type="array" optional>
+  Array of per-core settings
+  
+  Each element configures an individual CPU core with governor, frequencies, and EPP.
+</ParamField>
+
+### screen_settings
+
+Screen brightness.
+
+<ParamField path="screen_settings.brightness" type="integer" optional>
+  Screen brightness percentage
+  
+  Range: 0-100
+  
+  Example: `80`
+</ParamField>
+
+### radio_settings
+
+Wireless radio settings.
+
+<ParamField path="radio_settings.wifi_enabled" type="boolean" optional>
+  Enable/disable Wi-Fi
+  
+  Example: `true`
+</ParamField>
+
+<ParamField path="radio_settings.bluetooth_enabled" type="boolean" optional>
+  Enable/disable Bluetooth
+  
+  Example: `true`
+</ParamField>
+
+### network_settings
+
+Network power management.
+
+<ParamField path="network_settings.wifi_power_save" type="boolean" optional>
+  Enable Wi-Fi power saving
+  
+  May reduce performance but saves power.
+  
+  Example: `true`
+</ParamField>
+
+### aspm_settings
+
+PCIe Active State Power Management.
+
+<ParamField path="aspm_settings.policy" type="string" optional>
+  ASPM policy
+  
+  Options: `"default"`, `"performance"`, `"powersave"`, `"powersupersave"`
+  
+  Example: `"powersave"`
+</ParamField>
+
+### pci_settings
+
+PCI device power management.
+
+<ParamField path="pci_settings.runtime_pm" type="boolean" optional>
+  Enable PCI runtime power management
+  
+  Example: `true`
+</ParamField>
+
+<ParamField path="pci_settings.whitelist" type="array" optional>
+  List of device IDs to always enable PM for
+  
+  Example: `["8086:9dc8"]`
+</ParamField>
+
+<ParamField path="pci_settings.blacklist" type="array" optional>
+  List of device IDs to never enable PM for
+  
+  Example: `["8086:a370"]`
+</ParamField>
+
+### usb_settings
+
+USB autosuspend settings.
+
+<ParamField path="usb_settings.autosuspend" type="boolean" optional>
+  Enable USB autosuspend
+  
+  Example: `true`
+</ParamField>
+
+<ParamField path="usb_settings.autosuspend_delay_ms" type="integer" optional>
+  Autosuspend delay in milliseconds
+  
+  Example: `2000` (2 seconds)
+</ParamField>
+
+<ParamField path="usb_settings.whitelist" type="array" optional>
+  List of device IDs to always autosuspend
+  
+  Example: `["046d:c52b"]`
+</ParamField>
+
+<ParamField path="usb_settings.blacklist" type="array" optional>
+  List of device IDs to never autosuspend
+  
+  Example: `["046d:c332"]` (mouse)
+</ParamField>
+
+### sata_settings
+
+SATA link power management.
+
+<ParamField path="sata_settings.link_power_mgmt" type="string" optional>
+  SATA link power management policy
+  
+  Options: `"max_performance"`, `"medium_power"`, `"min_power"`
+  
+  Example: `"min_power"`
+</ParamField>
+
+### kernel_settings
+
+Kernel power parameters.
+
+<ParamField path="kernel_settings.nmi_watchdog" type="boolean" optional>
+  Enable NMI watchdog
+  
+  Disabling saves power but reduces debugging capability.
+  
+  Example: `false`
+</ParamField>
+
+<ParamField path="kernel_settings.vm_laptop_mode" type="integer" optional>
+  VM laptop mode
+  
+  Higher values increase disk power saving.
+  
+  Example: `5`
+</ParamField>
+
+### firmware_settings
+
+Firmware/BIOS settings (when supported).
+
+<ParamField path="firmware_settings.platform_profile" type="string" optional>
+  ACPI platform profile
+  
+  Options: `"low-power"`, `"balanced"`, `"performance"`
+  
+  Example: `"balanced"`
+</ParamField>
+
+### audio_settings
+
+Audio power management.
+
+<ParamField path="audio_settings.power_save" type="boolean" optional>
+  Enable audio power saving
+  
+  Example: `true`
+</ParamField>
+
+<ParamField path="audio_settings.power_save_controller" type="boolean" optional>
+  Enable audio controller power saving
+  
+  Example: `true`
+</ParamField>
+
+### gpu_settings
+
+GPU power management.
+
+<ParamField path="gpu_settings.power_profile" type="string" optional>
+  GPU power profile
+  
+  AMD: `"auto"`, `"low"`, `"high"`, `"manual"`
+  
+  Intel: `"low-power"`, `"default"`, `"max-performance"`
+  
+  Example: `"auto"`
+</ParamField>
+
+<ParamField path="gpu_settings.power_cap" type="integer" optional>
+  GPU power cap in watts
+  
+  Only supported on some GPUs.
+  
+  Example: `120`
+</ParamField>
+
+### rapl_settings
+
+Intel RAPL (Running Average Power Limit) settings.
+
+<ParamField path="rapl_settings.package_power_limit" type="integer" optional>
+  Package power limit in watts
+  
+  Intel CPUs only.
+  
+  Example: `15`
+</ParamField>
+
+<ParamField path="rapl_settings.enabled" type="boolean" optional>
+  Enable RAPL power limiting
+  
+  Example: `true`
+</ParamField>
+
+## Example Profiles
+
+### Performance Profile
+
+```toml
+profile_name = "Performance"
+base_profile = "Performance"
+
+[sleep_settings]
+turn_off_screen_after = 15
+suspend_after = 30
+
+[cpu_settings]
+mode = "active"
+governor = "performance"
+energy_perf_ratio = "performance"
+boost = true
+hwp_dyn_boost = true
+
+[gpu_settings]
+power_profile = "high"
+
+[pci_settings]
+runtime_pm = false
+
+[usb_settings]
+autosuspend = false
+
+[sata_settings]
+link_power_mgmt = "max_performance"
+```
+
+### Powersave Profile
+
+```toml
+profile_name = "Powersave"
+base_profile = "Powersave"
+
+[sleep_settings]
+turn_off_screen_after = 2
+suspend_after = 5
+
+[cpu_settings]
+mode = "passive"
+governor = "powersave"
+energy_perf_ratio = "power"
+boost = false
+max_perf_pct = 80
+
+[screen_settings]
+brightness = 30
+
+[gpu_settings]
+power_profile = "low"
+
+[pci_settings]
+runtime_pm = true
+
+[usb_settings]
+autosuspend = true
+autosuspend_delay_ms = 1000
+
+[sata_settings]
+link_power_mgmt = "min_power"
+
+[kernel_settings]
+nmi_watchdog = false
+vm_laptop_mode = 5
+```
+
+### Balanced Profile
+
+```toml
+profile_name = "Balanced"
+base_profile = "Balanced"
+
+[sleep_settings]
+turn_off_screen_after = 5
+suspend_after = 15
+
+[cpu_settings]
+governor = "schedutil"
+energy_perf_ratio = "balance_performance"
+boost = true
+
+[gpu_settings]
+power_profile = "auto"
+
+[pci_settings]
+runtime_pm = true
+
+[usb_settings]
+autosuspend = true
+autosuspend_delay_ms = 2000
+blacklist = ["046d:c332"]  # Don't suspend mouse
+
+[sata_settings]
+link_power_mgmt = "medium_power"
+```
+
+## Creating Custom Profiles
+
+### Start from Existing Profile
+
+```bash
+# Copy existing profile
+sudo cp /etc/power-options/profiles/Balanced.toml \
+        /etc/power-options/profiles/Gaming.toml
+
+# Edit new profile
+sudo nano /etc/power-options/profiles/Gaming.toml
+
+# Change profile_name
+profile_name = "Gaming"
+
+# Adjust settings as needed
+```
+
+### Add to Configuration
+
+```bash
+# Edit config to add new profile
+sudo nano /etc/power-options/config.toml
+
+# Add "Gaming" to profiles list
+profiles = ["Performance", "Balanced", "Powersave", "Gaming"]
+
+# Restart daemon
+sudo systemctl restart power-daemon
+```
+
+## Profile Inheritance
+
+When `base_profile` is set, unspecified settings inherit from the base:
+
+```toml
+profile_name = "Gaming"
+base_profile = "Performance"  # Inherit Performance defaults
+
+# Only override specific settings
+[cpu_settings]
+boost = true
+hwp_dyn_boost = true
+
+[gpu_settings]
+power_profile = "high"
+
+# All other settings inherit from Performance
+```
+
+## Validation
+
+Profiles are validated on daemon startup:
+
+1. Valid TOML syntax
+2. `profile_name` matches filename
+3. Numeric values in valid ranges
+4. Enum values are valid options
+5. Device IDs in whitelist/blacklist are valid format
+
+Invalid profiles are logged and may fall back to defaults.
+
+## Testing Profiles
+
+```bash
+# Apply profile temporarily
+power-daemon-mgr set-profile-override Gaming
+
+# Check CPU settings
+watch -n 1 'cat /proc/cpuinfo | grep MHz'
+
+# Monitor power usage
+sudo turbostat --interval 5
+
+# Return to normal
+power-daemon-mgr reset-profile-override
+```
+
+## See Also
+
+- [Config Schema](/api/config-schema) - Main configuration file
+- [Control Interface](/api/control-interface) - Programmatic profile management  
+- [CLI Reference](/api/cli-reference) - Command-line profile switching

@@ -1,0 +1,241 @@
+---
+title: PCI, USB, and SATA Power Management
+description: Configure power management for PCI devices, USB autosuspend, and SATA link power
+---
+
+Power Options provides fine-grained control over device power management through three settings structs: `PCISettings`, `USBSettings`, and `SATASettings`.
+
+## PCI Settings
+
+The `PCISettings` struct controls power management for PCI devices.
+
+### Enable Power Management
+
+Enable or disable power management for all PCI devices:
+
+```toml
+[pci_settings]
+enable_power_management = true
+```
+
+When enabled, sets `/sys/bus/pci/devices/<device>/power/control` to `"auto"`.
+When disabled, sets it to `"on"`.
+
+### Whitelist/Blacklist Devices
+
+Exclude specific devices from power management:
+
+```toml
+[pci_settings]
+enable_power_management = true
+
+[pci_settings.whiteblacklist]
+list = ["0000:00:1f.3", "0000:00:14.0"]
+list_type = "blacklist"
+```
+
+Or create a whitelist to only enable power management on specific devices:
+
+```toml
+[pci_settings]
+enable_power_management = true
+
+[pci_settings.whiteblacklist]
+list = ["0000:00:02.0"]
+list_type = "whitelist"
+```
+
+<Info>
+Device names should match the directory names under `/sys/bus/pci/devices/` (e.g., "0000:00:1f.3").
+</Info>
+
+### How Whitelist/Blacklist Works
+
+- **Blacklist**: Power management is enabled for all devices **except** those in the list
+- **Whitelist**: Power management is enabled **only** for devices in the list
+
+## USB Settings
+
+The `USBSettings` struct controls USB device autosuspend behavior.
+
+### Enable Power Management
+
+Enable or disable USB autosuspend:
+
+```toml
+[usb_settings]
+enable_pm = true
+```
+
+Sets `/sys/bus/usb/devices/<device>/power/control` to `"auto"` or `"on"`.
+
+### Autosuspend Delay
+
+Set the delay before USB devices are suspended (in milliseconds):
+
+```toml
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 2000  # 2 seconds
+```
+
+<Info>
+The autosuspend delay is only applied to devices where power management is enabled.
+</Info>
+
+### Whitelist/Blacklist by Vendor:Product ID
+
+Exclude specific USB devices using vendor:product ID format:
+
+```toml
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 1000
+
+[usb_settings.whiteblacklist]
+list = ["046d:c52b", "046d:c534"]  # Logitech mice/keyboards
+list_type = "blacklist"
+```
+
+This prevents autosuspend for devices that may misbehave (like some USB mice or keyboards).
+
+<Note>
+USB device IDs are read from `/sys/bus/usb/devices/<device>/idVendor` and `/sys/bus/usb/devices/<device>/idProduct`.
+</Note>
+
+### USB Hub Handling
+
+Power Options automatically skips USB hub entries (those containing `:` in the directory name) when applying settings.
+
+## SATA Settings
+
+The `SATASettings` struct controls SATA link power management.
+
+### Active Link Power Management Policy
+
+Set the ALPM (Active Link Power Management) policy:
+
+```toml
+[sata_settings]
+active_link_pm_policy = "med_power_with_dipm"
+```
+
+Available policies:
+- `max_performance` - No power management, maximum performance
+- `medium_power` - Balanced power saving
+- `med_power_with_dipm` - Medium power with Device-Initiated Power Management
+- `min_power` - Aggressive power saving (may cause issues)
+
+<Info>
+The setting is applied to all SCSI hosts at `/sys/class/scsi_host/host*/link_power_management_policy`.
+</Info>
+
+<Note>
+Some SSDs may have issues with aggressive SATA power management. If you experience disk errors or freezes, try `medium_power` instead of `min_power`.
+</Note>
+
+## Complete Examples
+
+### Aggressive Power Saving
+
+```toml
+[pci_settings]
+enable_power_management = true
+
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 1000
+
+[sata_settings]
+active_link_pm_policy = "med_power_with_dipm"
+```
+
+### Balanced with Device Exclusions
+
+```toml
+[pci_settings]
+enable_power_management = true
+
+[pci_settings.whiteblacklist]
+list = ["0000:00:1f.3"]  # Keep audio device always on
+list_type = "blacklist"
+
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 2000
+
+[usb_settings.whiteblacklist]
+list = ["046d:c52b"]  # Keep mouse always responsive
+list_type = "blacklist"
+
+[sata_settings]
+active_link_pm_policy = "medium_power"
+```
+
+### Performance Mode (Minimal Power Management)
+
+```toml
+[pci_settings]
+enable_power_management = false
+
+[usb_settings]
+enable_pm = false
+
+[sata_settings]
+active_link_pm_policy = "max_performance"
+```
+
+### USB Whitelist (Only Specific Devices)
+
+```toml
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 500
+
+[usb_settings.whiteblacklist]
+list = ["0bda:8153"]  # Only allow autosuspend for USB ethernet adapter
+list_type = "whitelist"
+```
+
+## Troubleshooting
+
+### USB Devices Not Responding
+
+If USB mice, keyboards, or other devices stop responding:
+
+1. Add them to the USB blacklist using their vendor:product ID
+2. Or increase `autosuspend_delay_ms` to a higher value
+3. Or disable USB power management entirely
+
+### Disk Errors or Freezes
+
+If you see disk-related errors with SATA power management:
+
+1. Try `medium_power` instead of `min_power` or `med_power_with_dipm`
+2. Or set `active_link_pm_policy = "max_performance"` to disable SATA PM
+
+### Finding Device IDs
+
+**PCI devices:**
+```bash
+ls /sys/bus/pci/devices/
+```
+
+**USB devices:**
+```bash
+lsusb  # Shows vendor:product IDs
+```
+
+**SCSI hosts:**
+```bash
+ls /sys/class/scsi_host/
+```
+
+## Implementation Details
+
+Power management settings are located at:
+- profile.rs:731-768 - PCISettings struct
+- profile.rs:770-824 - USBSettings struct  
+- profile.rs:826-857 - SATASettings struct
+
+The `WhiteBlackList` helper determines whether to enable or disable power management based on list type and item presence.

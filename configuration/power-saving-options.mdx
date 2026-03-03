@@ -1,0 +1,1001 @@
+---
+title: Power Saving Options
+description: Complete reference for all power management settings
+icon: "battery-bolt"
+---
+
+## Overview
+
+This page provides a comprehensive reference for all power management settings available in Power Options. Each setting category is documented with field descriptions, valid values, hardware requirements, and TOML examples.
+
+## Sleep & Display
+
+### Sleep Settings
+
+Controls automatic screen turn-off and system suspend timers.
+
+<ParamField path="turn_off_screen_after" type="integer" optional>
+  Time in minutes of inactivity before the screen is turned off.
+  
+  **Hardware Requirements:** Requires `xset` command
+  
+  **Example values:** 5, 10, 15, 30
+  
+  ```toml
+  [sleep_settings]
+  turn_off_screen_after = 15
+  ```
+</ParamField>
+
+<ParamField path="suspend_after" type="integer" optional>
+  Time in minutes of inactivity before the system is suspended.
+  
+  **Hardware Requirements:** Requires `xautolock` command
+  
+  **Example values:** 15, 20, 30, 45
+  
+  ```toml
+  [sleep_settings]
+  suspend_after = 20
+  ```
+</ParamField>
+
+<Note>
+  Screen timeout uses DPMS (Display Power Management Signaling) via `xset`. System suspend uses `systemctl suspend` triggered by `xautolock`.
+</Note>
+
+---
+
+## CPU Management
+
+### CPU Settings
+
+Global CPU frequency scaling, governor selection, and performance settings.
+
+<ParamField path="mode" type="string" optional>
+  CPU frequency scaling driver operation mode.
+  
+  **Valid values:**
+  - `"active"` - Hardware-controlled P-states (recommended for most users)
+  - `"passive"` - OS-controlled P-states
+  - `"guided"` - Firmware-guided mode (AMD only)
+  
+  **Hardware Requirements:** Only works with `intel_pstate` or `amd_pstate` drivers
+  
+  ```toml
+  [cpu_settings]
+  mode = "active"
+  ```
+  
+  <Warning>Changing mode may temporarily affect system responsiveness.</Warning>
+</ParamField>
+
+<ParamField path="governor" type="string" optional>
+  CPU frequency scaling governor that determines how CPU frequency is adjusted.
+  
+  **Valid values:**
+  - `"powersave"` - Maintains lowest frequency, best for battery life
+  - `"performance"` - Maintains highest frequency, best for consistent performance
+  - `"ondemand"` - Dynamically scales based on load
+  - `"conservative"` - Similar to ondemand but with more gradual changes
+  - `"schedutil"` - Scheduler-integrated frequency scaling
+  - `"userspace"` - Manual frequency control
+  
+  **Compatibility:** Available governors depend on your CPU driver
+  
+  ```toml
+  [cpu_settings]
+  governor = "powersave"
+  ```
+</ParamField>
+
+<ParamField path="energy_perf_ratio" type="string" optional>
+  Energy Performance Preference (EPP) that hints to the CPU how to balance performance vs power.
+  
+  **Valid values:**
+  - `"performance"` - Maximum performance, highest power consumption
+  - `"balance_performance"` - Favor performance over power
+  - `"default"` - Balanced (can also use `"normal"`)
+  - `"balance_power"` - Favor power over performance
+  - `"power"` - Maximum power savings
+  
+  **Hardware Requirements:** Modern Intel/AMD CPUs with EPP support. On older systems without EPP, the value is automatically translated to Energy Performance Bias (EPB).
+  
+  ```toml
+  [cpu_settings]
+  energy_perf_ratio = "balance_performance"
+  ```
+</ParamField>
+
+<ParamField path="min_freq" type="integer" optional>
+  Minimum allowed CPU frequency in MHz.
+  
+  **Hardware Requirements:** All CPUs with cpufreq support
+  
+  **Example:** 800, 1000, 1200
+  
+  ```toml
+  [cpu_settings]
+  min_freq = 800
+  ```
+</ParamField>
+
+<ParamField path="max_freq" type="integer" optional>
+  Maximum allowed CPU frequency in MHz.
+  
+  **Hardware Requirements:** All CPUs with cpufreq support
+  
+  **Example:** 2400, 3600, 4800
+  
+  ```toml
+  [cpu_settings]
+  max_freq = 3600
+  ```
+</ParamField>
+
+<ParamField path="min_perf_pct" type="integer" optional>
+  Minimum P-state scaling percentage (0-100).
+  
+  **Hardware Requirements:** Intel CPUs with `intel_pstate` driver only
+  
+  **Example:** 0, 10, 30
+  
+  ```toml
+  [cpu_settings]
+  min_perf_pct = 0
+  max_perf_pct = 100
+  ```
+</ParamField>
+
+<ParamField path="max_perf_pct" type="integer" optional>
+  Maximum P-state scaling percentage (0-100).
+  
+  **Hardware Requirements:** Intel CPUs with `intel_pstate` driver only
+  
+  **Example:** 70, 80, 100
+</ParamField>
+
+<ParamField path="boost" type="boolean" optional>
+  Enable or disable CPU boost technology.
+  
+  **Hardware Requirements:**
+  - Intel: Turbo Boost (via `intel_pstate`)
+  - AMD: Precision Boost (via `amd_pstate` or cpufreq)
+  
+  **Impact:** Disabling boost can significantly improve battery life but reduces peak performance.
+  
+  ```toml
+  [cpu_settings]
+  boost = true
+  ```
+</ParamField>
+
+<ParamField path="hwp_dyn_boost" type="boolean" optional>
+  Enable Hardware P-state (HWP) dynamic boost.
+  
+  **Hardware Requirements:** Intel CPUs with HWP support, requires `mode = "active"`, won't work in passive mode
+  
+  **Impact:** Allows temporary frequency boosts beyond normal limits for better responsiveness.
+  
+  ```toml
+  [cpu_settings]
+  hwp_dyn_boost = true
+  ```
+</ParamField>
+
+**Complete CPU Settings Example:**
+
+```toml
+[cpu_settings]
+mode = "active"
+governor = "powersave"
+energy_perf_ratio = "balance_performance"
+min_freq = 800
+max_freq = 3600
+min_perf_pct = 0
+max_perf_pct = 100
+boost = true
+hwp_dyn_boost = true
+```
+
+### CPU Core Settings
+
+Individual per-core configuration for advanced power management. Useful for hybrid architectures or specific workload optimization.
+
+<ParamField path="cores" type="array" optional>
+  Array of per-core configuration objects.
+  
+  **Fields for each core:**
+  - `cpu_id` (integer, required) - CPU core identifier (e.g., 0, 1, 2...)
+  - `online` (boolean) - Whether the core is enabled
+  - `max_frequency` (integer) - Maximum frequency in MHz
+  - `min_frequency` (integer) - Minimum frequency in MHz
+  - `governor` (string) - Per-core governor override
+  - `epp` (string) - Per-core energy performance preference
+  
+  ```toml
+  # Disable cores 2 and 3 for extreme power saving
+  [[cpu_core_settings.cores]]
+  cpu_id = 2
+  online = false
+  
+  [[cpu_core_settings.cores]]
+  cpu_id = 3
+  online = false
+  
+  # Set core 0 to performance mode
+  [[cpu_core_settings.cores]]
+  cpu_id = 0
+  governor = "performance"
+  epp = "performance"
+  ```
+</ParamField>
+
+<Tip>
+  Per-core settings are applied AFTER global CPU settings. First, global settings are applied to all cores, then individual core overrides are applied.
+</Tip>
+
+---
+
+## Display & Screen
+
+### Screen Settings
+
+Control display resolution, refresh rate, and brightness.
+
+<ParamField path="resolution" type="string" optional>
+  Screen resolution in format `WIDTHxHEIGHT`.
+  
+  **Hardware Requirements:** Requires `xrandr`, X11 only (not Wayland)
+  
+  **Example:** `"1920x1080"`, `"2560x1440"`, `"3840x2160"`
+  
+  ```toml
+  [screen_settings]
+  resolution = "1920x1080"
+  ```
+  
+  <Warning>Resolution settings are only available in the WebView frontend.</Warning>
+</ParamField>
+
+<ParamField path="refresh_rate" type="string" optional>
+  Screen refresh rate in Hz.
+  
+  **Hardware Requirements:** Requires `xrandr`, X11 only (not Wayland)
+  
+  **Example:** `"60"`, `"120"`, `"144"`
+  
+  ```toml
+  [screen_settings]
+  refresh_rate = "60"
+  ```
+  
+  <Note>Lower refresh rates save power. Consider 60Hz for battery profiles if your display supports higher rates.</Note>
+</ParamField>
+
+<ParamField path="brightness" type="integer" optional>
+  Screen brightness percentage (0-100).
+  
+  **Hardware Requirements:** Requires `brightnessctl`
+  
+  **Example:** 30, 50, 80, 100
+  
+  ```toml
+  [screen_settings]
+  brightness = 50
+  ```
+</ParamField>
+
+---
+
+## Wireless & Connectivity
+
+### Radio Settings
+
+Control wireless radio components using rfkill.
+
+<ParamField path="block_wifi" type="boolean" optional>
+  Block (disable) or unblock (enable) WiFi radio.
+  
+  ```toml
+  [radio_settings]
+  block_wifi = false
+  ```
+</ParamField>
+
+<ParamField path="block_nfc" type="boolean" optional>
+  Block (disable) or unblock (enable) NFC radio.
+  
+  ```toml
+  [radio_settings]
+  block_nfc = true
+  ```
+</ParamField>
+
+<ParamField path="block_bt" type="boolean" optional>
+  Block (disable) or unblock (enable) Bluetooth radio.
+  
+  ```toml
+  [radio_settings]
+  block_bt = true
+  ```
+</ParamField>
+
+<Info>
+  Blocking unused radios can provide significant power savings, especially NFC which is rarely used on laptops.
+</Info>
+
+### Network Settings
+
+Advanced network adapter power management with granular control.
+
+<Warning>
+  **Compatibility:** These settings only work with Intel WiFi cards using the `iwlwifi` driver (with `iwlmvm` or `iwldvm` firmware). Applying network settings requires reloading kernel modules, which will briefly disconnect your network.
+</Warning>
+
+<ParamField path="disable_ethernet" type="boolean" optional>
+  Disable all ethernet network adapters.
+  
+  **Hardware Requirements:** Requires `ifconfig` command
+  
+  ```toml
+  [network_settings]
+  disable_ethernet = true
+  ```
+</ParamField>
+
+<ParamField path="disable_wifi_7" type="boolean" optional>
+  Disable WiFi 7 (802.11be) support.
+  
+  ```toml
+  [network_settings]
+  disable_wifi_7 = false
+  ```
+</ParamField>
+
+<ParamField path="disable_wifi_6" type="boolean" optional>
+  Disable WiFi 6 (802.11ax) support.
+  
+  ```toml
+  [network_settings]
+  disable_wifi_6 = false
+  ```
+</ParamField>
+
+<ParamField path="disable_wifi_5" type="boolean" optional>
+  Disable WiFi 5 (802.11ac) support.
+  
+  ```toml
+  [network_settings]
+  disable_wifi_5 = false
+  ```
+</ParamField>
+
+<ParamField path="enable_power_save" type="boolean" optional>
+  Enable WiFi power saving mode.
+  
+  **Impact:** Reduces power consumption but may slightly increase latency.
+  
+  ```toml
+  [network_settings]
+  enable_power_save = true
+  ```
+</ParamField>
+
+<ParamField path="power_level" type="integer" optional>
+  WiFi power level (0-5). Higher values favor performance over battery life.
+  
+  **Range:** 0 (maximum power saving) to 5 (maximum performance)
+  
+  ```toml
+  [network_settings]
+  power_level = 3
+  ```
+</ParamField>
+
+<ParamField path="power_scheme" type="integer" optional>
+  Intel WiFi power scheme.
+  
+  **Valid values:**
+  - `1` - Active (high performance, low latency)
+  - `2` - Balanced (balanced power/performance)
+  - `3` - Low power (maximum power saving)
+  
+  **Hardware Requirements:** `iwlmvm` firmware (or `iwldvm` with limited support)
+  
+  ```toml
+  [network_settings]
+  power_scheme = 2
+  ```
+</ParamField>
+
+<ParamField path="enable_uapsd" type="boolean" optional>
+  Enable U-APSD (Unscheduled Automatic Power Save Delivery).
+  
+  **Impact:** Can provide power savings but may tank performance in some scenarios.
+  
+  ```toml
+  [network_settings]
+  enable_uapsd = false
+  ```
+</ParamField>
+
+**Network Settings Example:**
+
+```toml
+[network_settings]
+disable_ethernet = false
+enable_power_save = true
+power_scheme = 2
+power_level = 3
+enable_uapsd = false
+```
+
+---
+
+## PCIe & Bus Power Management
+
+### ASPM Settings
+
+Active State Power Management (ASPM) for PCIe devices.
+
+<ParamField path="mode" type="string" optional>
+  PCIe ASPM policy.
+  
+  **Valid values:**
+  - `"default"` - Use BIOS/firmware defaults
+  - `"performance"` - Disable ASPM (maximum performance, higher power)
+  - `"powersave"` - Enable all ASPM states (L0s, L1)
+  - `"powersupersave"` - Aggressive power saving
+  
+  ```toml
+  [aspm_settings]
+  mode = "powersave"
+  ```
+  
+  <Note>ASPM can cause issues with some PCIe devices. If you experience device instability, try `"default"` or `"performance"`.</Note>
+</ParamField>
+
+### PCI Settings
+
+Runtime power management for PCI devices.
+
+<ParamField path="enable_power_management" type="boolean" optional>
+  Enable runtime power management for PCI devices.
+  
+  ```toml
+  [pci_settings]
+  enable_power_management = true
+  ```
+</ParamField>
+
+<ParamField path="whiteblacklist" type="object" optional>
+  Whitelist or blacklist specific PCI devices.
+  
+  **Fields:**
+  - `list_type` (string) - `"Whitelist"` or `"Blacklist"`
+  - `items` (array of strings) - PCI device identifiers from `/sys/bus/pci/devices/`
+  
+  ```toml
+  [pci_settings]
+  enable_power_management = true
+  
+  [pci_settings.whiteblacklist]
+  list_type = "Blacklist"
+  items = [
+      "0000:00:02.0",  # Intel integrated GPU
+      "0000:01:00.0"   # Discrete GPU
+  ]
+  ```
+  
+  <Info>
+  Use `lspci` to find PCI device addresses: `lspci -nn`
+  </Info>
+</ParamField>
+
+---
+
+## USB Power Management
+
+### USB Settings
+
+USB device autosuspend and power management.
+
+<ParamField path="enable_pm" type="boolean" optional>
+  Enable USB autosuspend for all devices.
+  
+  ```toml
+  [usb_settings]
+  enable_pm = true
+  ```
+</ParamField>
+
+<ParamField path="autosuspend_delay_ms" type="integer" optional>
+  Delay in milliseconds before suspending idle USB devices.
+  
+  **Typical values:** 1000 (1s), 2000 (2s), 5000 (5s)
+  
+  ```toml
+  [usb_settings]
+  autosuspend_delay_ms = 2000
+  ```
+</ParamField>
+
+<ParamField path="whiteblacklist" type="object" optional>
+  Whitelist or blacklist USB devices by vendor:product ID.
+  
+  **Fields:**
+  - `list_type` (string) - `"Whitelist"` or `"Blacklist"`
+  - `items` (array of strings) - USB device IDs in format `"VENDOR:PRODUCT"`
+  
+  ```toml
+  [usb_settings]
+  enable_pm = true
+  autosuspend_delay_ms = 2000
+  
+  [usb_settings.whiteblacklist]
+  list_type = "Blacklist"
+  items = [
+      "046d:c52b",  # Logitech mouse
+      "1532:0084"   # Razer keyboard
+  ]
+  ```
+  
+  <Tip>
+  Use `lsusb` to find vendor and product IDs. Exclude input devices like mice and keyboards to prevent lag.
+  </Tip>
+</ParamField>
+
+---
+
+## Storage
+
+### SATA Settings
+
+SATA link power management for hard drives and SSDs.
+
+<ParamField path="active_link_pm_policy" type="string" optional>
+  SATA Active Link Power Management policy.
+  
+  **Valid values:**
+  - `"max_performance"` - Disable link power management
+  - `"medium_power"` - Balanced power saving
+  - `"min_power"` - Aggressive power saving
+  - `"med_power_with_dipm"` - Medium power with Device-Initiated PM
+  - `"min_power_with_partial"` - Minimum power with partial state
+  
+  ```toml
+  [sata_settings]
+  active_link_pm_policy = "min_power"
+  ```
+  
+  <Warning>
+  Very aggressive SATA power management can cause issues with some older drives. If you experience disk errors or slowdowns, use `"medium_power"` instead.
+  </Warning>
+</ParamField>
+
+---
+
+## System & Kernel
+
+### Kernel Settings
+
+Linux kernel power-related tunable parameters.
+
+<ParamField path="disable_nmi_watchdog" type="boolean" optional>
+  Disable the NMI (Non-Maskable Interrupt) watchdog.
+  
+  **Impact:** Saves power by preventing periodic CPU wake-ups, but disables kernel lockup detection.
+  
+  ```toml
+  [kernel_settings]
+  disable_nmi_watchdog = true
+  ```
+</ParamField>
+
+<ParamField path="vm_writeback" type="integer" optional>
+  VM dirty writeback interval in seconds.
+  
+  **Impact:** Controls how often dirty memory pages are written to disk. Higher values reduce disk activity but increase risk of data loss on crash.
+  
+  **Value is multiplied by 100 centiseconds** (e.g., 15 = 1500 centisecs = 15 seconds)
+  
+  **Typical values:** 5 (aggressive), 15 (balanced), 30 (conservative)
+  
+  ```toml
+  [kernel_settings]
+  vm_writeback = 15
+  ```
+</ParamField>
+
+<ParamField path="laptop_mode" type="integer" optional>
+  Laptop mode level.
+  
+  **Impact:** Controls how aggressively the kernel batches disk I/O. Higher values save more power but increase I/O latency.
+  
+  **Range:** 0 (disabled) to 5 (aggressive)
+  
+  **Typical values:** 0 (performance), 2 (balanced), 5 (maximum power saving)
+  
+  ```toml
+  [kernel_settings]
+  laptop_mode = 2
+  ```
+</ParamField>
+
+**Kernel Settings Example:**
+
+```toml
+[kernel_settings]
+disable_nmi_watchdog = true
+vm_writeback = 15
+laptop_mode = 2
+```
+
+---
+
+## Firmware
+
+### Firmware Settings
+
+ACPI platform profile exposed by system firmware.
+
+<ParamField path="platform_profile" type="string" optional>
+  ACPI platform profile.
+  
+  **Valid values:**
+  - `"performance"` - Maximum performance mode
+  - `"balanced"` - Balanced mode
+  - `"low-power"` - Maximum power saving mode
+  
+  **Hardware Requirements:** System must support ACPI platform profiles (check `/sys/firmware/acpi/platform_profile`)
+  
+  **Impact:** Controls firmware-level power management. Effects vary by manufacturer and model.
+  
+  ```toml
+  [firmware_settings]
+  platform_profile = "balanced"
+  ```
+</ParamField>
+
+---
+
+## Audio
+
+### Audio Settings
+
+Audio codec power saving.
+
+<ParamField path="idle_timeout" type="integer" optional>
+  Idle timeout in seconds before powering down audio codec.
+  
+  **Hardware Requirements:** 
+  - Intel HDA: `snd_hda_intel` module
+  - AC97: `snd_ac97_codec` module
+  
+  **Typical values:** 1 (aggressive), 5 (balanced), 10 (conservative)
+  
+  ```toml
+  [audio_settings]
+  idle_timeout = 1
+  ```
+  
+  <Note>
+  Audio power saving may cause a brief delay when playing sounds after idle periods.
+  </Note>
+</ParamField>
+
+---
+
+## GPU
+
+### GPU Settings
+
+Graphics processor frequency and power state control.
+
+**Intel GPU Settings:**
+
+<ParamField path="intel_min" type="integer" optional>
+  Minimum GPU frequency in MHz.
+  
+  **Hardware Requirements:** Intel integrated graphics (i915 driver)
+  
+  ```toml
+  [gpu_settings]
+  intel_min = 300
+  ```
+</ParamField>
+
+<ParamField path="intel_max" type="integer" optional>
+  Maximum GPU frequency in MHz.
+  
+  **Hardware Requirements:** Intel integrated graphics (i915 driver)
+  
+  ```toml
+  [gpu_settings]
+  intel_max = 1200
+  ```
+</ParamField>
+
+<ParamField path="intel_boost" type="integer" optional>
+  GPU boost frequency in MHz.
+  
+  **Hardware Requirements:** Intel integrated graphics (i915 driver)
+  
+  ```toml
+  [gpu_settings]
+  intel_boost = 1400
+  ```
+</ParamField>
+
+**AMD GPU Settings:**
+
+<ParamField path="amd_dpm_perf_level" type="string" optional>
+  Dynamic Power Management performance level.
+  
+  **Hardware Requirements:** AMD graphics using `amdgpu` or `radeon` driver
+  
+  **Common values:** `"auto"`, `"low"`, `"high"`, `"manual"`
+  
+  ```toml
+  [gpu_settings]
+  amd_dpm_perf_level = "auto"
+  ```
+</ParamField>
+
+<ParamField path="amd_dpm_power_state" type="string" optional>
+  DPM power state.
+  
+  **Hardware Requirements:** AMD `radeon` driver (legacy)
+  
+  **Common values:** `"battery"`, `"balanced"`, `"performance"`
+  
+  ```toml
+  [gpu_settings]
+  amd_dpm_power_state = "balanced"
+  ```
+</ParamField>
+
+<ParamField path="amd_power_profile" type="string" optional>
+  Power profile for legacy radeon driver.
+  
+  **Hardware Requirements:** AMD legacy `radeon` driver
+  
+  ```toml
+  [gpu_settings]
+  amd_power_profile = "low"
+  ```
+</ParamField>
+
+**GPU Settings Example:**
+
+```toml
+# Intel GPU
+[gpu_settings]
+intel_min = 300
+intel_max = 1200
+intel_boost = 1400
+
+# AMD GPU
+[gpu_settings]
+amd_dpm_perf_level = "auto"
+```
+
+<Warning>
+  GPU power management settings only work with Intel (i915), AMD (amdgpu), or legacy AMD (radeon) drivers. NVIDIA proprietary drivers are not supported.
+</Warning>
+
+---
+
+## Intel RAPL
+
+### RAPL Settings
+
+Intel Running Average Power Limit (RAPL) provides fine-grained power capping for Intel CPUs.
+
+<Warning>
+  **Intel CPUs Only:** RAPL is only available on Intel processors with RAPL support. Check `/sys/class/powercap/intel-rapl/` for availability.
+</Warning>
+
+RAPL settings are organized into three interfaces:
+
+<ParamField path="package" type="object" optional>
+  CPU package (entire processor) power limits.
+  
+  **Fields:**
+  - `long_term_limit` (integer) - Long-term power limit in watts
+  - `short_term_limit` (integer) - Short-term (turbo) power limit in watts
+  - `peak_power_limit` (integer) - Peak power limit in watts
+  
+  ```toml
+  [rapl_settings.package]
+  long_term_limit = 15
+  short_term_limit = 25
+  peak_power_limit = 30
+  ```
+</ParamField>
+
+<ParamField path="core" type="object" optional>
+  CPU cores power limits.
+  
+  **Fields:**
+  - `long_term_limit` (integer) - Long-term power limit in watts
+  - `short_term_limit` (integer) - Short-term power limit in watts
+  - `peak_power_limit` (integer) - Peak power limit in watts
+  
+  ```toml
+  [rapl_settings.core]
+  long_term_limit = 10
+  short_term_limit = 15
+  ```
+</ParamField>
+
+<ParamField path="uncore" type="object" optional>
+  Uncore (integrated GPU, memory controller, etc.) power limits.
+  
+  **Fields:**
+  - `long_term_limit` (integer) - Long-term power limit in watts
+  - `short_term_limit` (integer) - Short-term power limit in watts
+  - `peak_power_limit` (integer) - Peak power limit in watts
+  
+  ```toml
+  [rapl_settings.uncore]
+  long_term_limit = 5
+  ```
+</ParamField>
+
+**Complete RAPL Example:**
+
+```toml
+[rapl_settings.package]
+long_term_limit = 15
+short_term_limit = 25
+peak_power_limit = 30
+
+[rapl_settings.core]
+long_term_limit = 10
+short_term_limit = 15
+
+[rapl_settings.uncore]
+long_term_limit = 5
+```
+
+<Info>
+  RAPL power limits are specified in watts. Check your CPU's TDP (Thermal Design Power) specifications to determine appropriate values. Setting limits too low may cause thermal throttling and reduced performance.
+</Info>
+
+---
+
+## Hardware Compatibility
+
+### Limitations by Feature
+
+<AccordionGroup>
+  <Accordion title="CPU Management" icon="microchip">
+    - **Mode setting:** Intel (`intel_pstate`) and AMD (`amd_pstate`) CPUs only
+    - **Energy Performance Preference (EPP):** Modern Intel/AMD CPUs
+    - **Energy Performance Bias (EPB):** Older Intel CPUs (automatically used as fallback)
+    - **P-state percentage:** Intel CPUs with `intel_pstate` only
+    - **HWP Dynamic Boost:** Intel CPUs with HWP support in active mode
+  </Accordion>
+  
+  <Accordion title="Network" icon="wifi">
+    - **All advanced network settings:** Intel WiFi cards with `iwlwifi` driver only
+    - **Firmware modules:** Requires `iwlmvm` (modern) or `iwldvm` (legacy)
+    - **Ethernet control:** Requires `ifconfig` command
+    
+    <Warning>Network settings require kernel module reload and will briefly disconnect your WiFi.</Warning>
+  </Accordion>
+  
+  <Accordion title="Display" icon="display">
+    - **Resolution/Refresh Rate:** X11 only (not Wayland), requires `xrandr`
+    - **Brightness:** Requires `brightnessctl`
+    - **Screen timeout:** Requires `xset`
+    - **Auto-suspend:** Requires `xautolock`
+  </Accordion>
+  
+  <Accordion title="Audio" icon="volume">
+    - **Power saving:** Intel HDA (`snd_hda_intel`) or AC97 (`snd_ac97_codec`) codecs only
+  </Accordion>
+  
+  <Accordion title="GPU" icon="rectangle-terminal">
+    - **Intel settings:** Intel integrated graphics (`i915` driver)
+    - **AMD settings:** AMD graphics (`amdgpu` or legacy `radeon` driver)
+    - **NVIDIA:** Not supported (proprietary driver limitations)
+  </Accordion>
+  
+  <Accordion title="RAPL" icon="bolt-lightning">
+    - **All RAPL features:** Intel CPUs with RAPL support only
+    - Check availability: `ls /sys/class/powercap/intel-rapl/`
+  </Accordion>
+</AccordionGroup>
+
+### Checking Hardware Support
+
+To check what features your hardware supports:
+
+```bash
+# Check CPU driver
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver
+
+# Check for Intel P-state
+ls /sys/devices/system/cpu/intel_pstate/
+
+# Check for AMD P-state
+ls /sys/devices/system/cpu/amd_pstate/
+
+# Check WiFi driver
+lsmod | grep iwl
+
+# Check RAPL support
+ls /sys/class/powercap/intel-rapl/
+
+# Check ACPI platform profile
+cat /sys/firmware/acpi/platform_profile
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Start with defaults" icon="circle-play">
+    Use the auto-generated profiles as a starting point. They're optimized for your hardware.
+  </Card>
+  
+  <Card title="Test incrementally" icon="vial">
+    Change one setting at a time to identify what works best for your system.
+  </Card>
+  
+  <Card title="Backup configurations" icon="floppy-disk">
+    Always backup your profiles before making major changes:
+    ```bash
+    sudo cp -r /etc/power-options /etc/power-options.backup
+    ```
+  </Card>
+  
+  <Card title="Monitor system logs" icon="list">
+    Check logs for errors or warnings:
+    ```bash
+    journalctl -u power-options-daemon -f
+    ```
+  </Card>
+  
+  <Card title="Exclude critical devices" icon="shield">
+    Use whiteblacklists to exclude devices that cause issues with power management.
+  </Card>
+  
+  <Card title="Be conservative" icon="gauge-simple-low">
+    Start with moderate power-saving settings and increase gradually to find the sweet spot.
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+### Setting Not Applied
+
+1. Check system logs: `journalctl -u power-options-daemon -n 50`
+2. Verify hardware compatibility (see Hardware Compatibility section)
+3. Ensure required system tools are installed (e.g., `xset`, `brightnessctl`)
+
+### System Instability
+
+If you experience crashes or freezes:
+
+1. Disable aggressive PCIe ASPM settings
+2. Remove USB/PCI whiteblacklists
+3. Increase USB autosuspend delays
+4. Disable SATA link power management
+5. Reset to default profiles
+
+### Performance Issues
+
+1. Ensure CPU boost is enabled
+2. Check governor is not locked to `powersave`
+3. Increase CPU `max_perf_pct` if using Intel
+4. Disable aggressive network power saving
+5. Increase RAPL power limits
+
+## See Also
+
+- [Configuration File](/configuration/config-file) - Main config.toml reference
+- [Profile Settings](/configuration/profile-settings) - Profile structure overview
+- [Quick Start](/quickstart) - Get started with Power Options

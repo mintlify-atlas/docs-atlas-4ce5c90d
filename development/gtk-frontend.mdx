@@ -1,0 +1,272 @@
+---
+title: GTK Frontend Development
+description: Guide to developing and building the GTK frontend
+---
+
+The GTK frontend provides a simple, lightweight, and native interface for Power Options. It's built with GTK4, Libadwaita, and the Relm4 framework.
+
+## Overview
+
+The GTK frontend is the recommended choice for most users due to its:
+- Native look and feel that integrates with GNOME and other GTK-based desktops
+- Lightweight resource usage
+- Fast startup time
+- Simple, focused interface for common power management tasks
+
+## Dependencies
+
+### Rust Dependencies
+
+From `crates/frontend-gtk/Cargo.toml`:
+
+```toml
+[dependencies]
+labels = { path = "../labels" }
+clap = "4.5.16"
+clap-verbosity-flag = "2.2.1"
+colored = "2.1.0"
+enumflags2 = "0.7.10"
+lazy_static = "1.5.0"
+log = "0.4.22"
+power-daemon = { version = "*", path = "../power-daemon", features = [
+    "client",
+] }
+relm4 = { version = "0.9.0", features = ["gnome_46", "libadwaita"] }
+tokio = { version = "1.39.2", features = ["full"] }
+tracker = "0.2.2"
+```
+
+### Key Frameworks
+
+**Relm4**
+- Elm-inspired reactive framework for GTK4
+- Type-safe component architecture
+- Built-in state management
+- Version 0.9.0 with GNOME 46 and Libadwaita support
+
+**Libadwaita**
+- GNOME's application library
+- Modern adaptive widgets
+- Consistent styling with GNOME HIG
+- Dark mode support
+
+### System Build Dependencies
+
+Before building, install the development libraries:
+
+**Debian/Ubuntu:**
+```bash
+sudo apt install libgtk-4-dev libadwaita-1-dev
+```
+
+**Fedora:**
+```bash
+sudo dnf install gtk4-devel libadwaita-devel
+```
+
+**Arch Linux:**
+```bash
+sudo pacman -S gtk4 libadwaita
+```
+
+### Runtime Dependencies
+
+**Required:**
+- GTK4
+- Libadwaita
+- `yad` - For dialog boxes
+
+**Optional (for full functionality):**
+- `xrandr` - Display configuration
+- `brightnessctl` - Brightness control
+- `xset` - Screen timeout
+- `xautolock` - Auto-suspend
+
+## Component Structure
+
+The GTK frontend follows Relm4's component-based architecture:
+
+```
+frontend-gtk/
+├── src/
+│   ├── main.rs          # Application entry point
+│   ├── app.rs           # Main application component
+│   ├── components/      # UI components
+│   │   ├── profiles.rs  # Profile selection
+│   │   ├── settings.rs  # Settings editor
+│   │   └── ...          # Other components
+│   └── utils/           # Helper functions
+└── Cargo.toml
+```
+
+### Relm4 Component Pattern
+
+Each component typically includes:
+
+```rust
+// Model - Component state
+struct MyComponent {
+    field: String,
+}
+
+// Message - Events the component handles
+enum MyComponentMsg {
+    DoSomething,
+}
+
+// Implementation
+impl Component for MyComponent {
+    // Initialize component
+    fn init(...) -> Self { ... }
+    
+    // Update state based on messages
+    fn update(&mut self, msg: Self::Input) { ... }
+    
+    // Build/update the UI
+    fn view(&self) -> impl IntoView { ... }
+}
+```
+
+## Building and Installing
+
+The GTK frontend is built and installed via the install script:
+
+<Steps>
+  <Step title="Install build dependencies">
+    Install GTK4 and Libadwaita development packages for your distribution (see above).
+  </Step>
+
+  <Step title="Clone and navigate">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    ```
+  </Step>
+
+  <Step title="Run the install script">
+    ```bash
+    ./install-gtk.sh
+    ```
+    
+    This script performs the following steps:
+    ```bash
+    # Install the daemon first
+    ./install-daemon.sh
+    
+    # Build the GTK frontend
+    cd ../crates/frontend-gtk
+    cargo build --release
+    
+    # Install to system
+    sudo cp -f ../target/release/frontend-gtk /usr/bin/power-options-gtk
+    sudo cp -f ../icon.png /usr/share/icons/power-options-gtk.png
+    sudo cp -f ../install/power-options-gtk.desktop /usr/share/applications/
+    ```
+  </Step>
+
+  <Step title="Set up daemon (first install only)">
+    ```bash
+    ./setup.sh
+    ```
+  </Step>
+</Steps>
+
+<Note>
+If you see D-Bus related issues after installation, restart your system to ensure the D-Bus service is properly registered.
+</Note>
+
+## Development Workflow
+
+### Running Locally
+
+For development, you can run the frontend without installing:
+
+```bash
+cd crates/frontend-gtk
+cargo run
+```
+
+This requires the daemon to be installed and running:
+
+```bash
+sudo systemctl status power-options-daemon
+```
+
+### Hot Reload Development
+
+While GTK doesn't support hot reload like the WebView frontend, you can speed up development:
+
+1. Use `cargo check` for fast compilation checking
+2. Use `cargo run` for quick testing
+3. Only use `cargo build --release` for final testing
+
+### Debugging
+
+Enable verbose logging:
+
+```bash
+RUST_LOG=debug cargo run
+```
+
+The GTK frontend uses the `log` crate with `clap-verbosity-flag` for configurable logging:
+
+```bash
+# Different verbosity levels
+power-options-gtk -v      # Info
+power-options-gtk -vv     # Debug
+power-options-gtk -vvv    # Trace
+```
+
+## D-Bus Communication
+
+The GTK frontend communicates with the daemon via D-Bus using the `power-daemon` crate with the `client` feature enabled:
+
+```toml
+power-daemon = { version = "*", path = "../power-daemon", features = ["client"] }
+```
+
+Typical operations:
+- List available profiles
+- Get current active profile
+- Switch profiles
+- Set temporary overrides
+- Update configuration
+
+## UI Guidelines
+
+When developing GTK components:
+
+1. **Follow GNOME HIG** - Use Libadwaita widgets and patterns
+2. **Keep it simple** - The GTK frontend is for common tasks; advanced features go in WebView
+3. **Use adaptive layouts** - Support both desktop and mobile form factors
+4. **Provide feedback** - Use toasts for operations, disable buttons during async operations
+5. **Handle errors gracefully** - Show user-friendly error messages
+
+## Common Tasks
+
+### Adding a New Settings Page
+
+1. Create a new component in `src/components/`
+2. Implement the Relm4 `Component` trait
+3. Add navigation to the component from the main app
+4. Connect to daemon D-Bus methods as needed
+
+### Updating to New Profile Settings
+
+When new settings are added to the daemon:
+
+1. Update the UI component to display the new setting
+2. Add message handlers for user interactions
+3. Call the appropriate D-Bus method to update the daemon
+4. Update the view to reflect the new state
+
+## Testing
+
+Test the frontend by:
+
+1. **Manual testing** - Exercise all UI paths
+2. **Profile switching** - Verify all profiles can be activated
+3. **Error handling** - Test with daemon stopped, invalid inputs, etc.
+4. **Visual testing** - Test in both light and dark modes
+5. **Accessibility** - Ensure keyboard navigation works

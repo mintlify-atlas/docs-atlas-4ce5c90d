@@ -1,0 +1,363 @@
+---
+title: Control Interface
+description: D-Bus control interface for managing profiles and configuration
+---
+
+The Control Interface provides methods to manage power profiles, configuration, and system updates.
+
+## D-Bus Details
+
+- **Service**: `io.github.thealexdev23.power_daemon`
+- **Interface**: `io.github.thealexdev23.power_daemon.control`
+- **Path**: `/io/github/thealexdev23/power_daemon/control`
+
+## Rust Client Usage
+
+```rust
+use power_daemon::communication::client::ControlClient;
+
+let client = ControlClient::new().await?;
+```
+
+## Methods
+
+### get_config
+
+Retrieve the current daemon configuration.
+
+```rust
+pub async fn get_config(&self) -> zbus::Result<Config>
+```
+
+<ParamField path="returns" type="Config">
+  Configuration object containing AC/battery profile mappings and profile list
+</ParamField>
+
+**D-Bus Method**: `get_config() -> String`
+
+Returns JSON-encoded `Config` struct:
+
+```json
+{
+  "ac_profile": "Performance",
+  "bat_profile": "Powersave",
+  "profile_override": null,
+  "profiles": ["Performance", "Balanced", "Powersave"]
+}
+```
+
+**Example**:
+
+```rust
+let config = client.get_config().await?;
+println!("AC profile: {}", config.ac_profile);
+println!("Battery profile: {}", config.bat_profile);
+```
+
+### get_profiles_info
+
+Get detailed information about all profiles.
+
+```rust
+pub async fn get_profiles_info(&self) -> zbus::Result<ProfilesInfo>
+```
+
+<ParamField path="returns" type="ProfilesInfo">
+  Information about all profiles including the currently active profile
+</ParamField>
+
+**D-Bus Method**: `get_profiles_info() -> String`
+
+Returns JSON-encoded `ProfilesInfo` struct containing:
+- `active_profile`: Index of the currently active profile
+- `profiles`: Array of all profile definitions
+
+**Example**:
+
+```rust
+let info = client.get_profiles_info().await?;
+let active = &info.profiles[info.active_profile];
+println!("Active profile: {}", active.profile_name);
+```
+
+### set_profile_override
+
+Set a temporary profile override, forcing a specific profile regardless of AC/battery state.
+
+```rust
+pub async fn set_profile_override(&self, profile_name: String) -> zbus::Result<()>
+```
+
+<ParamField path="profile_name" type="string" required>
+  Name of the profile to activate
+</ParamField>
+
+**D-Bus Method**: `set_profile_override(profile_name: String) -> ()`
+
+**Example**:
+
+```rust
+// Force Performance profile
+client.set_profile_override("Performance".to_string()).await?;
+```
+
+```bash
+# Via CLI
+power-daemon-mgr set-profile-override Performance
+```
+
+### remove_profile_override
+
+Remove the profile override and return to automatic AC/battery switching.
+
+```rust
+pub async fn remove_profile_override(&self) -> zbus::Result<()>
+```
+
+**D-Bus Method**: `remove_profile_override() -> ()`
+
+**Example**:
+
+```rust
+client.remove_profile_override().await?;
+```
+
+```bash
+# Via CLI
+power-daemon-mgr reset-profile-override
+```
+
+### get_profile_override
+
+Check if a profile override is currently active.
+
+```rust
+pub async fn get_profile_override(&self) -> zbus::Result<Option<String>>
+```
+
+<ParamField path="returns" type="Option<String>">
+  The overridden profile name, or None if no override is active
+</ParamField>
+
+**D-Bus Method**: `get_profile_override() -> String`
+
+Returns empty string if no override is active.
+
+**Example**:
+
+```rust
+if let Some(override_name) = client.get_profile_override().await? {
+    println!("Profile override: {}", override_name);
+} else {
+    println!("No override active");
+}
+```
+
+### update_full
+
+Apply all settings from the current profile to the system.
+
+```rust
+pub async fn update_full(&self) -> zbus::Result<()>
+```
+
+**D-Bus Method**: `update_full() -> ()`
+
+This method applies all profile settings including:
+- CPU frequency and governor
+- GPU settings
+- USB autosuspend
+- PCI power management
+- SATA link power management
+- And all other profile settings
+
+**Example**:
+
+```rust
+client.update_full().await?;
+```
+
+```bash
+# Via CLI
+power-daemon-mgr refresh-full
+```
+
+### update_reduced
+
+Apply only a subset of settings from the current profile.
+
+```rust
+pub async fn update_reduced(&self, reduced_update: ReducedUpdate) -> zbus::Result<()>
+```
+
+<ParamField path="reduced_update" type="ReducedUpdate" required>
+  Specifies which settings to update (USB, PCI, CPU, etc.)
+</ParamField>
+
+**D-Bus Method**: `update_reduced(partial_update: String) -> ()`
+
+**ReducedUpdate Variants**:
+- `None`: No update
+- `Sleep`: Sleep and screen timeout settings
+- `CPU`: CPU frequency and power settings
+- `CPUCores`: Per-core CPU settings
+- `SingleCPUCore(u8)`: Single CPU core settings
+- `MultipleCPUCores(Vec<u8>)`: Multiple CPU cores
+- `Screen`: Screen brightness and settings
+- `Radio`: Wireless radio settings
+- `Network`: Network power management
+- `ASPM`: PCIe ASPM settings
+- `PCI`: PCI device power management
+- `USB`: USB autosuspend settings
+- `SATA`: SATA link power management
+- `Kernel`: Kernel power settings
+- `Firmware`: Firmware settings
+- `Audio`: Audio power management
+- `Gpu`: GPU power settings
+- `Rapl`: Intel RAPL settings
+
+**Example**:
+
+```rust
+use power_daemon::ReducedUpdate;
+
+// Refresh only USB settings
+client.update_reduced(ReducedUpdate::USB).await?;
+
+// Refresh only PCI settings
+client.update_reduced(ReducedUpdate::PCI).await?;
+```
+
+```bash
+# Via CLI
+power-daemon-mgr refresh-usb
+power-daemon-mgr refresh-pci
+```
+
+### update_config
+
+Update the daemon configuration.
+
+```rust
+pub async fn update_config(&self, config: Config) -> zbus::Result<()>
+```
+
+<ParamField path="config" type="Config" required>
+  New configuration to apply
+</ParamField>
+
+**D-Bus Method**: `update_config(updated: String) -> ()`
+
+Accepts JSON-encoded `Config` struct.
+
+**Example**:
+
+```rust
+let mut config = client.get_config().await?;
+config.ac_profile = "Performance".to_string();
+config.bat_profile = "Powersave".to_string();
+client.update_config(config).await?;
+```
+
+### get_active_profile_name
+
+Get the name of the currently active profile.
+
+```rust
+pub async fn get_active_profile_name(&self) -> zbus::Result<String>
+```
+
+<ParamField path="returns" type="String">
+  Name of the active profile
+</ParamField>
+
+**D-Bus Method**: `get_active_profile_name() -> String`
+
+**Example**:
+
+```rust
+let active = client.get_active_profile_name().await?;
+println!("Currently active: {}", active);
+```
+
+## Profile Management Methods
+
+These methods are available on the D-Bus interface but are primarily used by GUI applications:
+
+### create_profile
+
+```rust
+pub async fn create_profile(&self, profile_type: DefaultProfileType) -> zbus::Result<()>
+```
+
+Create a new profile based on a default template.
+
+### remove_profile
+
+```rust
+pub async fn remove_profile(&self, idx: u32) -> zbus::Result<()>
+```
+
+Remove a profile by index.
+
+### reset_profile
+
+```rust
+pub async fn reset_profile(&self, idx: u32) -> zbus::Result<()>
+```
+
+Reset a profile to its default values.
+
+### swap_profiles
+
+```rust
+pub async fn swap_profiles(&self, idx: u32, new_idx: u32) -> zbus::Result<()>
+```
+
+Swap the order of two profiles.
+
+### update_profile_name
+
+```rust
+pub async fn update_profile_name(&self, idx: u32, new_name: String) -> zbus::Result<()>
+```
+
+Rename a profile.
+
+### update_profile_full
+
+```rust
+pub async fn update_profile_full(&self, idx: u32, updated: Profile) -> zbus::Result<()>
+```
+
+Update an entire profile and apply all settings.
+
+### update_profile_reduced
+
+```rust
+pub async fn update_profile_reduced(
+    &self,
+    idx: u32,
+    updated: Profile,
+    reduced_update: ReducedUpdate,
+) -> zbus::Result<()>
+```
+
+Update a profile and apply only specified settings.
+
+## Error Handling
+
+All methods return `zbus::Result<T>`. Handle errors appropriately:
+
+```rust
+match client.set_profile_override("Performance".to_string()).await {
+    Ok(_) => println!("Profile override set"),
+    Err(e) => eprintln!("Failed to set override: {}", e),
+}
+```
+
+## See Also
+
+- [System Info Interface](/api/system-info-interface) - Query hardware information
+- [CLI Reference](/api/cli-reference) - Command-line interface
+- [Config Schema](/api/config-schema) - Configuration file format

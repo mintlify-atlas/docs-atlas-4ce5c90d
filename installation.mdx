@@ -1,0 +1,346 @@
+---
+title: Installation
+description: Install Power Options on your Linux distribution
+---
+
+# Installation
+
+Power Options provides multiple installation methods to suit different distributions and use cases.
+
+## Recommended: DistroPack
+
+For most users, we recommend installing via [DistroPack](https://distropack.dev), which provides packages for Debian/Ubuntu, Fedora/RHEL/Rocky, and Arch Linux with automatic handling of distribution-specific quirks.
+
+<Tabs>
+  <Tab title="GTK Frontend">
+    The GTK frontend is simple, lightweight and native with a simple interface. Recommended for most users.
+
+    Visit the DistroPack installation page for your distribution:
+
+    **[Install GTK Frontend](https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-gtk)**
+
+    The page will provide distribution-specific installation commands.
+  </Tab>
+  <Tab title="System Tray">
+    The system tray provides quick access to Power Options from your desktop environment's system tray.
+
+    Visit the DistroPack installation page:
+
+    **[Install System Tray](https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-tray)**
+  </Tab>
+  <Tab title="Daemon Only">
+    Install just the daemon if you prefer to edit configuration files manually or use a custom frontend.
+
+    Visit the DistroPack installation page:
+
+    **[Install Daemon](https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-daemon)**
+  </Tab>
+</Tabs>
+
+## Arch Linux (AUR)
+
+For Arch Linux users, AUR packages are available for all components:
+
+<Steps>
+  <Step title="Choose your package">
+    Select the appropriate package for your needs:
+
+    <CodeGroup>
+    ```bash GTK Frontend (Stable)
+    yay -S power-options-gtk
+    ```
+
+    ```bash GTK Frontend (Git)
+    yay -S power-options-gtk-git
+    ```
+
+    ```bash Webview Frontend (Stable)
+    yay -S power-options-webview
+    ```
+
+    ```bash Webview Frontend (Git)
+    yay -S power-options-webview-git
+    ```
+
+    ```bash System Tray (Stable)
+    yay -S power-options-tray
+    ```
+
+    ```bash System Tray (Git)
+    yay -S power-options-tray-git
+    ```
+
+    ```bash Daemon Only (Stable)
+    yay -S power-options-daemon
+    ```
+
+    ```bash Daemon Only (Git)
+    yay -S power-options-daemon-git
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="Run setup">
+    After installation, run the setup command:
+
+    ```bash
+    sudo power-daemon-mgr setup
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now power-options
+    ```
+  </Step>
+</Steps>
+
+## Installing from Source
+
+If you prefer to build from source or DistroPack doesn't support your distribution, you can compile Power Options manually.
+
+<Tabs>
+  <Tab title="GTK Frontend">
+    <Steps>
+      <Step title="Install build dependencies">
+        Install the required development libraries:
+
+        <CodeGroup>
+        ```bash Debian/Ubuntu
+        sudo apt install libgtk4-dev libadwaita-1-dev
+        ```
+
+        ```bash Fedora
+        sudo dnf install gtk4-devel libadwaita-devel
+        ```
+
+        ```bash Arch
+        sudo pacman -S gtk4 libadwaita
+        ```
+        </CodeGroup>
+      </Step>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+        cd power-options/scripts
+        chmod +x *.sh
+        ```
+      </Step>
+      <Step title="Build and install">
+        Run the installation script as a local user (will require sudo password):
+
+        ```bash
+        ./install-gtk.sh
+        ```
+      </Step>
+      <Step title="Run setup">
+        For first-time installation:
+
+        ```bash
+        ./setup.sh
+        ```
+
+        For updates:
+
+        ```bash
+        ./update.sh
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Webview Frontend">
+    <Note>
+    The webview frontend is currently not available on DistroPack and must be installed from source or via AUR.
+    </Note>
+
+    <Steps>
+      <Step title="Install build dependencies">
+        Install the required development libraries:
+
+        <CodeGroup>
+        ```bash Debian/Ubuntu
+        sudo apt install libsoup-3.0-dev libwebkit2gtk-4.1-dev libxdo-dev
+        ```
+
+        ```bash Fedora
+        sudo dnf install libsoup3-devel webkit2gtk4.1-devel libxdo-devel
+        ```
+
+        ```bash Arch
+        sudo pacman -S libsoup3 webkit2gtk-4.1 xdotool
+        ```
+        </CodeGroup>
+      </Step>
+      <Step title="Install dioxus-cli">
+        ```bash
+        cargo install dioxus-cli
+        ```
+      </Step>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+        cd power-options/scripts
+        chmod +x *.sh
+        ```
+      </Step>
+      <Step title="Build and install">
+        Run the installation script as a local user (will require sudo password):
+
+        ```bash
+        ./install-webview.sh
+        ```
+      </Step>
+      <Step title="Run setup">
+        For first-time installation:
+
+        ```bash
+        ./setup.sh
+        ```
+
+        For updates:
+
+        ```bash
+        ./update.sh
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="System Tray">
+    <Steps>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+        cd power-options/scripts
+        chmod +x *.sh
+        ```
+      </Step>
+      <Step title="Build and install">
+        Run the installation script as a local user (will require sudo password):
+
+        ```bash
+        ./install-tray.sh
+        ```
+      </Step>
+      <Step title="Run setup">
+        For first-time installation:
+
+        ```bash
+        ./setup.sh
+        ```
+
+        For updates:
+
+        ```bash
+        ./update.sh
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Daemon Only">
+    <Steps>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+        cd power-options/scripts
+        chmod +x *.sh
+        ```
+      </Step>
+      <Step title="Build and install">
+        Run the installation script as a local user (will require sudo password):
+
+        ```bash
+        ./install-daemon.sh
+        ```
+      </Step>
+      <Step title="Run setup">
+        For first-time installation:
+
+        ```bash
+        ./setup.sh
+        ```
+
+        For updates:
+
+        ```bash
+        ./update.sh
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Dependencies
+
+### Build Dependencies
+
+Refer to the installation sections above for distribution-specific build dependencies.
+
+### Runtime Dependencies
+
+**Mandatory:**
+- lspci
+- lsusb
+- acpi
+
+**Optional (for additional features):**
+- iwlwifi compatible network card for network configuration
+- Intel sound card for audio configuration
+- Intel/AMD GPU for GPU configuration
+- xrandr: resolution/refresh rate control
+- brightnessctl: brightness control
+- ifconfig: ethernet blocking
+- xset: screen turn off timeout
+- xautolock: system suspend timeout
+
+**Frontend-specific:**
+
+GTK Frontend:
+- yad
+- libadwaita
+
+Webview Frontend:
+- webkit2gtk
+- dioxus-cli
+
+## Updating
+
+<Tabs>
+  <Tab title="DistroPack">
+    Your package manager will handle updates automatically:
+
+    <CodeGroup>
+    ```bash Debian/Ubuntu
+    sudo apt update && sudo apt upgrade
+    ```
+
+    ```bash Fedora
+    sudo dnf update
+    ```
+
+    ```bash Arch
+    sudo pacman -Syu
+    ```
+    </CodeGroup>
+  </Tab>
+  <Tab title="AUR">
+    Your AUR helper will handle updates:
+
+    ```bash
+    yay -Syu
+    ```
+  </Tab>
+  <Tab title="Source Installation">
+    Pull the latest changes and re-run the install scripts:
+
+    ```bash
+    cd power-options
+    git pull
+    cd scripts
+    ./install-gtk.sh  # or install-webview.sh, install-tray.sh, install-daemon.sh
+    ./update.sh
+    ```
+
+    <Warning>
+    Do NOT run `./uninstall.sh`, `./setup.sh`, or `power-daemon-mgr setup` if you want to keep your profiles.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Next Steps
+
+After installation, continue to the [Quick Start Guide](/quickstart) to learn how to use Power Options.

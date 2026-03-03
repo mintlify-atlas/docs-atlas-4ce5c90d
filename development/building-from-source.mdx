@@ -1,0 +1,222 @@
+---
+title: Building from Source
+description: Complete guide to building Power Options from source
+---
+
+This guide covers building Power Options from source, including all dependencies and build commands.
+
+## Prerequisites
+
+### Required System Tools
+
+All frontends and the daemon require these system utilities:
+
+- `lspci` - PCI device detection
+- `lsusb` - USB device detection  
+- `acpi` - ACPI information
+
+### Optional System Tools
+
+For full functionality, install these optional tools:
+
+- `xrandr` - Resolution/refresh rate control
+- `brightnessctl` - Brightness control
+- `ifconfig` - Ethernet blocking
+- `xset` - Screen turn off timeout
+- `xautolock` - System suspend timeout
+
+<Note>
+Some features are hardware-specific:
+- Network configuration requires iwlwifi-compatible Intel network cards
+- Audio configuration requires Intel sound cards using `snd_hda_intel` or `snd_ac97_codec`
+- GPU configuration requires Intel/AMD GPUs using `i915`, `amdgpu`, or `radeon` drivers
+</Note>
+
+## Cargo Workspace Structure
+
+Power Options uses a Cargo workspace with the following crates:
+
+```toml
+members = [
+  "crates/power-daemon",
+  "crates/frontend-webview",
+  "crates/power-daemon-mgr",
+  "crates/frontend-gtk",
+  "crates/labels",
+  "crates/power-applet",
+]
+```
+
+### Crate Overview
+
+- **power-daemon** - Core daemon library and D-Bus server
+- **frontend-gtk** - Native GTK4/Libadwaita frontend
+- **frontend-webview** - WebView frontend using Dioxus
+- **power-daemon-mgr** - Daemon management CLI
+- **power-applet** - System tray applet
+- **labels** - Shared labels and strings
+
+## Building the GTK Frontend
+
+### Development Dependencies
+
+Install the required development libraries:
+
+**Debian/Ubuntu:**
+```bash
+sudo apt install libgtk-4-dev libadwaita-1-dev
+```
+
+**Fedora:**
+```bash
+sudo dnf install gtk4-devel libadwaita-devel
+```
+
+**Arch Linux:**
+```bash
+sudo pacman -S gtk4 libadwaita
+```
+
+### Build and Install
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    ```
+  </Step>
+
+  <Step title="Run the installation script">
+    ```bash
+    ./install-gtk.sh
+    ```
+    
+    This script will:
+    - Install the daemon first via `./install-daemon.sh`
+    - Build the GTK frontend in release mode
+    - Copy the binary to `/usr/bin/power-options-gtk`
+    - Install the icon and desktop file
+  </Step>
+
+  <Step title="Set up the daemon (first time only)">
+    ```bash
+    ./setup.sh
+    ```
+    
+    This initializes configuration files and systemd services.
+  </Step>
+</Steps>
+
+<Note>
+If you see D-Bus related issues after installation, restart your system to ensure D-Bus services are properly registered.
+</Note>
+
+## Building the WebView Frontend
+
+### Development Dependencies
+
+Install the required development libraries:
+
+**Debian/Ubuntu:**
+```bash
+sudo apt install libsoup-3.0-dev libwebkit2gtk-4.1-dev libxdo-dev
+```
+
+**Fedora:**
+```bash
+sudo dnf install libsoup3-devel webkit2gtk4.1-devel libxdo-devel
+```
+
+**Arch Linux:**
+```bash
+sudo pacman -S libsoup3 webkit2gtk-4.1 xdotool
+```
+
+### Install Dioxus CLI
+
+The WebView frontend requires `dioxus-cli`:
+
+```bash
+cargo install dioxus-cli
+```
+
+### Build and Install
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    ```
+  </Step>
+
+  <Step title="Run the installation script">
+    ```bash
+    ./install-webview.sh
+    ```
+    
+    This script will:
+    - Install the daemon first via `./install-daemon.sh`
+    - Build the WebView frontend using `dx build --release`
+    - Copy the binary to `/usr/bin/power-options-webview`
+    - Install assets to `/usr/lib/power-options-webview/`
+    - Install the icon and desktop file
+  </Step>
+
+  <Step title="Set up the daemon (first time only)">
+    ```bash
+    ./setup.sh
+    ```
+  </Step>
+</Steps>
+
+## Building Just the Daemon
+
+If you want to use Power Options without a GUI:
+
+```bash
+git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+cd power-options/scripts
+chmod +x *.sh
+./install-daemon.sh
+./setup.sh
+```
+
+The daemon can be controlled via:
+- Configuration files (TOML format)
+- D-Bus interface
+- `power-daemon-mgr` CLI tool
+
+## Testing Locally
+
+After building, you can test the frontends locally before installing:
+
+**GTK Frontend:**
+```bash
+cd crates/frontend-gtk
+cargo run --release
+```
+
+**WebView Frontend:**
+```bash
+cd crates/frontend-webview
+dx serve --hot-reload --platform desktop
+```
+
+## Updating Your Build
+
+When pulling new changes:
+
+```bash
+git pull origin main
+cd scripts
+./install-gtk.sh  # or ./install-webview.sh
+./update.sh
+```
+
+<Warning>
+**Do not run** `./uninstall.sh`, `./setup.sh`, or `power-daemon-mgr setup` when updating if you want to keep your profiles and configuration.
+</Warning>

@@ -1,0 +1,200 @@
+---
+title: CPU Management
+description: Control CPU frequency scaling, governors, boost, and per-core configuration
+---
+
+Power Options provides comprehensive CPU power management features through the `CPUSettings` and `CPUCoreSettings` structs, allowing both system-wide and per-core control.
+
+## CPU Settings
+
+The `CPUSettings` struct controls system-wide CPU behavior:
+
+### Governor Selection
+
+The CPU governor determines how the kernel scales CPU frequency. Common options include:
+
+- `performance` - Maximum performance, highest frequency
+- `powersave` - Minimum power consumption, lowest frequency
+- `ondemand` - Dynamic scaling based on load
+- `schedutil` - Scheduler-driven frequency scaling (recommended)
+
+```toml
+[cpu_settings]
+governor = "schedutil"
+```
+
+### Frequency Scaling
+
+Set minimum and maximum CPU frequencies (in MHz):
+
+```toml
+[cpu_settings]
+min_freq = 800
+max_freq = 3500
+```
+
+<Info>
+Frequency values are specified in MHz but converted to kHz internally (multiplied by 1000).
+</Info>
+
+### Energy Performance Preference (EPP/EPB)
+
+Control the CPU's performance vs. power balance:
+
+```toml
+[cpu_settings]
+energy_perf_ratio = "balance_power"
+```
+
+Available values:
+- `performance` - Maximum performance
+- `balance_performance` - Favor performance
+- `default` - Balanced (also called "normal")
+- `balance_power` - Favor power saving
+- `power` - Maximum power saving
+
+<Note>
+If your system has EPP (Energy Performance Preference), it will be used directly. Otherwise, the setting will be translated to EPB (Energy Performance Bias) values automatically.
+</Note>
+
+### Scaling Driver Mode
+
+Set the CPU scaling driver operation mode (Intel and AMD):
+
+```toml
+[cpu_settings]
+mode = "passive"  # or "active" or "guided" (AMD only)
+```
+
+- Intel (`intel_pstate`): `active` or `passive`
+- AMD (`amd_pstate`): `active`, `passive`, or `guided`
+
+### Performance Percentage (Intel Only)
+
+Limit P-state scaling as a percentage:
+
+```toml
+[cpu_settings]
+min_perf_pct = 20
+max_perf_pct = 80
+```
+
+<Info>
+This feature is only supported on Intel CPUs with the `intel_pstate` driver.
+</Info>
+
+### Boost Control
+
+Enable or disable CPU turbo boost (Intel) or precision boost (AMD):
+
+```toml
+[cpu_settings]
+boost = false  # Disable turbo boost
+```
+
+### HWP Dynamic Boost (Intel Only)
+
+Control Hardware P-States dynamic boost:
+
+```toml
+[cpu_settings]
+hwp_dyn_boost = true
+```
+
+<Note>
+This feature only works in `active` mode with Intel CPUs and the `intel_pstate` driver.
+</Note>
+
+## Per-Core Configuration
+
+The `CPUCoreSettings` struct allows individual CPU core control through the `cores` array.
+
+### Core Setting Structure
+
+Each core can be configured with:
+
+```toml
+[[cpu_core_settings.cores]]
+cpu_id = 0
+online = true
+min_frequency = 800
+max_frequency = 2000
+governor = "powersave"
+epp = "balance_power"
+```
+
+### Disabling Cores
+
+Disable specific CPU cores for extreme power saving:
+
+```toml
+[[cpu_core_settings.cores]]
+cpu_id = 7
+online = false
+```
+
+<Info>
+Disabled cores will be brought back online before applying individual core settings, ensuring proper configuration state.
+</Info>
+
+### Per-Core Frequency Limits
+
+Set different frequency ranges for different cores:
+
+```toml
+# Performance cores
+[[cpu_core_settings.cores]]
+cpu_id = 0
+min_frequency = 1200
+max_frequency = 3500
+governor = "performance"
+
+# Efficiency cores
+[[cpu_core_settings.cores]]
+cpu_id = 8
+min_frequency = 400
+max_frequency = 1800
+governor = "powersave"
+```
+
+### Per-Core Energy Preference
+
+Configure different EPP values for different cores:
+
+```toml
+[[cpu_core_settings.cores]]
+cpu_id = 0
+epp = "performance"
+
+[[cpu_core_settings.cores]]
+cpu_id = 4
+epp = "power"
+```
+
+## Complete Example
+
+```toml
+[cpu_settings]
+mode = "passive"
+governor = "schedutil"
+energy_perf_ratio = "balance_power"
+min_freq = 800
+max_freq = 3000
+boost = false
+
+# Disable highest numbered cores for power saving
+[[cpu_core_settings.cores]]
+cpu_id = 14
+online = false
+
+[[cpu_core_settings.cores]]
+cpu_id = 15
+online = false
+```
+
+## Implementation Details
+
+- Settings are applied via sysfs interfaces at `/sys/devices/system/cpu/`
+- Core settings are applied after system-wide settings
+- EPP/EPB translation is handled automatically based on available hardware
+- All cores are enabled before applying individual overrides

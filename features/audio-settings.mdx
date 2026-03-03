@@ -1,0 +1,207 @@
+---
+title: Audio Power Management
+description: Configure power saving timeout for Intel sound cards
+---
+
+The `AudioSettings` struct controls power management for audio devices, specifically Intel sound cards.
+
+## Idle Timeout
+
+Set the idle timeout before the audio device enters power save mode (in seconds):
+
+```toml
+[audio_settings]
+idle_timeout = 1
+```
+
+<Info>
+The timeout is specified in **seconds**. A value of 0 disables power saving entirely.
+</Info>
+
+## Supported Sound Card Modules
+
+Audio power management works with two Intel sound card modules:
+
+### snd_hda_intel
+
+The most common Intel HD Audio driver:
+
+```toml
+[audio_settings]
+idle_timeout = 1
+```
+
+This sets `/sys/module/snd_hda_intel/parameters/power_save` to the specified value.
+
+### snd_ac97_codec
+
+For older AC97 audio cards:
+
+```toml
+[audio_settings]
+idle_timeout = 1
+```
+
+This sets `/sys/module/snd_ac97_codec/parameters/power_save` to the specified value.
+
+<Note>
+Power Options automatically detects which module is loaded by checking for `/sys/module/snd_hda_intel/` or `/sys/module/snd_ac97_codec/`.
+</Note>
+
+## How It Works
+
+The `power_save` parameter controls how many seconds of inactivity are required before the sound card enters a low-power state.
+
+- **0** - Power saving disabled (always active)
+- **1** - Aggressive power saving (1 second idle)
+- **10** - Moderate power saving (10 seconds idle)
+- **60** - Conservative power saving (1 minute idle)
+
+## Complete Examples
+
+### Aggressive Power Saving
+
+```toml
+[audio_settings]
+idle_timeout = 1
+```
+
+Audio device enters power save mode after just 1 second of inactivity. Best for battery life.
+
+### Balanced
+
+```toml
+[audio_settings]
+idle_timeout = 10
+```
+
+Audio device enters power save mode after 10 seconds. Good balance between power saving and responsiveness.
+
+### Conservative
+
+```toml
+[audio_settings]
+idle_timeout = 60
+```
+
+Audio device enters power save mode after 1 minute. Useful if you experience audio glitches with aggressive settings.
+
+### Disabled (Maximum Performance)
+
+```toml
+[audio_settings]
+idle_timeout = 0
+```
+
+Power saving completely disabled. Use this if you experience audio pops, clicks, or dropouts.
+
+### Not Configured
+
+```toml
+[audio_settings]
+# idle_timeout not set - no changes made
+```
+
+If `idle_timeout` is omitted, no audio power management changes are applied.
+
+## Profile-Based Configuration
+
+Create different audio settings for different profiles:
+
+**battery.toml:**
+```toml
+[audio_settings]
+idle_timeout = 1  # Aggressive power saving
+```
+
+**ac.toml:**
+```toml
+[audio_settings]
+idle_timeout = 10  # More conservative
+```
+
+**performance.toml:**
+```toml
+[audio_settings]
+idle_timeout = 0  # Power saving disabled
+```
+
+## Troubleshooting
+
+### Audio Pops or Clicks
+
+If you hear pops or clicks when audio starts after silence:
+
+1. Increase the `idle_timeout` to a higher value (e.g., 60)
+2. Or disable power saving entirely with `idle_timeout = 0`
+
+### Audio Dropouts
+
+If audio cuts out or stutters:
+
+1. Disable audio power saving: `idle_timeout = 0`
+2. Check if the issue persists
+
+### Settings Not Applied
+
+If audio settings don't seem to work:
+
+1. Check which audio modules are loaded:
+   ```bash
+   lsmod | grep snd
+   ```
+
+2. Verify the power_save parameter exists:
+   ```bash
+   # For snd_hda_intel
+   cat /sys/module/snd_hda_intel/parameters/power_save
+   
+   # For snd_ac97_codec
+   cat /sys/module/snd_ac97_codec/parameters/power_save
+   ```
+
+3. Check Power Options daemon logs for errors:
+   ```bash
+   journalctl -u power-options-daemon -n 50
+   ```
+
+## Verifying Current Setting
+
+Check the current power save timeout:
+
+```bash
+# For Intel HDA
+cat /sys/module/snd_hda_intel/parameters/power_save
+
+# For AC97
+cat /sys/module/snd_ac97_codec/parameters/power_save
+```
+
+The output shows the current timeout in seconds.
+
+## Limitations
+
+<Info>
+Audio power management is only supported for Intel sound cards using the `snd_hda_intel` or `snd_ac97_codec` kernel modules.
+
+Other audio devices (USB audio, PulseAudio/PipeWire runtime PM, etc.) are not covered by this setting.
+</Info>
+
+## Alternative: System-Wide Audio Power Management
+
+For more comprehensive audio power management, consider:
+
+- **PulseAudio**: Has built-in module suspend-on-idle
+- **PipeWire**: Has similar suspension capabilities
+- **USB Audio**: Controlled by USB power management settings
+
+These are complementary to Power Options' audio settings and can be used together.
+
+## Implementation Details
+
+Audio settings are located at:
+- profile.rs:899-916 - AudioSettings struct
+
+The implementation writes directly to kernel module parameters in sysfs:
+- `/sys/module/snd_hda_intel/parameters/power_save`
+- `/sys/module/snd_ac97_codec/parameters/power_save`

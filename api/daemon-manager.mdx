@@ -1,0 +1,432 @@
+---
+title: Daemon Manager
+description: The power-daemon-mgr CLI tool for managing the Power Options daemon
+---
+
+The `power-daemon-mgr` tool provides a command-line interface to the Power Options daemon.
+
+## Installation
+
+The tool is installed alongside the Power Options daemon:
+
+```bash
+# Typically installed to /usr/bin/power-daemon-mgr
+which power-daemon-mgr
+```
+
+## Global Options
+
+```bash
+power-daemon-mgr [OPTIONS] <COMMAND>
+```
+
+<ParamField path="--verbose" type="flag">
+  Increase logging verbosity. Can be repeated multiple times:
+  - `-v`: Info level
+  - `-vv`: Debug level
+  - `-vvv`: Trace level
+</ParamField>
+
+<ParamField path="--quiet" type="flag">
+  Decrease logging verbosity (errors only)
+</ParamField>
+
+<ParamField path="--help" type="flag">
+  Display help information
+</ParamField>
+
+<ParamField path="--version" type="flag">
+  Display version information
+</ParamField>
+
+## Commands
+
+### Setup
+
+Perform initial system setup for Power Options.
+
+```bash
+power-daemon-mgr setup [ROOT]
+```
+
+<ParamField path="ROOT" type="path" default="/">
+  Root installation directory (useful for testing or custom installations)
+</ParamField>
+
+**What it does**:
+- Creates configuration directories
+- Installs default profiles
+- Sets up systemd service
+- Configures permissions
+
+**Example**:
+
+```bash
+# Standard installation
+sudo power-daemon-mgr setup
+
+# Custom root for testing
+sudo power-daemon-mgr setup /tmp/test-install
+```
+
+**Requirements**: Must be run as root.
+
+### GenerateBaseFiles
+
+Generate base configuration files and systemd service.
+
+```bash
+power-daemon-mgr generate-base-files \
+  --path <PATH> \
+  --program-path <PROGRAM_PATH> \
+  [--verbose-daemon]
+```
+
+<ParamField path="--path" type="path" required>
+  Directory where files will be generated
+</ParamField>
+
+<ParamField path="--program-path" type="path" required>
+  Path to the power-daemon-mgr executable
+</ParamField>
+
+<ParamField path="--verbose-daemon" type="flag">
+  Configure the daemon to start with maximum verbosity
+</ParamField>
+
+**Example**:
+
+```bash
+sudo power-daemon-mgr generate-base-files \
+  --path /etc/power-options \
+  --program-path /usr/bin/power-daemon-mgr \
+  --verbose-daemon
+```
+
+**Output**:
+- `/etc/power-options/config.toml`
+- `/etc/power-options/profiles/*.toml`
+- `/etc/systemd/system/power-daemon.service`
+
+### ListProfiles
+
+List all available profile names.
+
+```bash
+power-daemon-mgr list-profiles
+```
+
+**Example Output**:
+
+```
+["Performance", "Balanced", "Powersave"]
+```
+
+**Example**:
+
+```bash
+# List profiles
+power-daemon-mgr list-profiles
+
+# Parse with jq
+power-daemon-mgr list-profiles | jq -r '.[]'
+```
+
+**Exit Code**: 0 on success, non-zero on failure (e.g., daemon not running).
+
+### SetProfileOverride
+
+Set a temporary profile override.
+
+```bash
+power-daemon-mgr set-profile-override <PROFILE_NAME>
+```
+
+<ParamField path="PROFILE_NAME" type="string" required>
+  Name of the profile to activate
+</ParamField>
+
+**What it does**:
+- Forces the specified profile to be active
+- Overrides automatic AC/battery switching
+- Persists until removed or system reboot
+- Immediately applies the profile settings
+
+**Example**:
+
+```bash
+# Force Performance profile
+power-daemon-mgr set-profile-override Performance
+
+# Switch to Powersave
+power-daemon-mgr set-profile-override Powersave
+```
+
+**Use Cases**:
+- Gaming or high-performance workloads
+- Extending battery life
+- Testing profile configurations
+- Overriding AC/battery detection
+
+### ResetProfileOverride
+
+Remove the profile override and return to automatic switching.
+
+```bash
+power-daemon-mgr reset-profile-override
+```
+
+**What it does**:
+- Removes any active profile override
+- Returns to automatic AC/battery profile switching
+- Applies the appropriate profile based on current power source
+
+**Example**:
+
+```bash
+# Return to automatic switching
+power-daemon-mgr reset-profile-override
+```
+
+### Daemon
+
+Run the Power Options daemon.
+
+```bash
+power-daemon-mgr daemon
+```
+
+**What it does**:
+- Starts the daemon process
+- Loads configuration and profiles
+- Exposes D-Bus interfaces
+- Monitors power source changes
+- Applies profiles automatically
+
+**Requirements**: Must be run as root.
+
+**Note**: This command is typically invoked by systemd and should not be run manually.
+
+**Example**:
+
+```bash
+# Manual daemon start (for debugging)
+sudo power-daemon-mgr -vvv daemon
+```
+
+### RefreshFull
+
+Apply all settings from the current profile.
+
+```bash
+power-daemon-mgr refresh-full
+```
+
+**What it does**:
+- Reapplies all settings from the active profile
+- Updates CPU, GPU, USB, PCI, SATA, and all other settings
+- Useful after hardware changes or resuming from sleep
+
+**Example**:
+
+```bash
+# Refresh all settings
+power-daemon-mgr refresh-full
+```
+
+**Use Cases**:
+- After plugging/unplugging devices
+- After resuming from suspend/hibernate
+- After changing profile configurations
+- Recovering from manual sysfs modifications
+
+### RefreshUSB
+
+Refresh USB autosuspend settings.
+
+```bash
+power-daemon-mgr refresh-usb
+```
+
+**What it does**:
+- Reapplies USB autosuspend settings
+- Updates all connected USB devices
+- Applies whitelist/blacklist rules
+
+**Example**:
+
+```bash
+# Refresh after plugging in USB device
+power-daemon-mgr refresh-usb
+```
+
+**Use Cases**:
+- After connecting new USB devices
+- USB device not entering suspend
+- Testing USB autosuspend settings
+
+### RefreshPCI
+
+Refresh PCI and PCIe ASPM settings.
+
+```bash
+power-daemon-mgr refresh-pci
+```
+
+**What it does**:
+- Reapplies PCI device power management
+- Updates PCIe ASPM (Active State Power Management)
+- Applies whitelist/blacklist rules
+
+**Example**:
+
+```bash
+# Refresh after docking/undocking
+power-daemon-mgr refresh-pci
+```
+
+**Use Cases**:
+- After hot-plugging PCIe devices
+- After docking/undocking laptop
+- Testing PCI power management
+- Recovering from PCI errors
+
+### PrintSystemInfo
+
+Print detailed system information.
+
+```bash
+power-daemon-mgr print-system-info
+```
+
+**What it does**:
+- Queries all hardware information
+- Prints detailed system capabilities
+- Shows supported power management features
+
+**Example Output**:
+
+```rust
+SystemInfo {
+    cpu: CPUInfo { ... },
+    gpu: GpuInfo { ... },
+    pci: PCIInfo { ... },
+    usb: USBInfo { ... },
+    ...
+}
+```
+
+**Example**:
+
+```bash
+# View system information
+power-daemon-mgr print-system-info
+
+# Save to file
+power-daemon-mgr print-system-info > system-info.txt
+```
+
+**Use Cases**:
+- Debugging hardware detection
+- Checking feature support
+- Bug reports
+- System documentation
+
+## Exit Codes
+
+- **0**: Success
+- **1**: General error (check error message)
+- **Non-zero**: Specific error (daemon not running, invalid profile, etc.)
+
+## Verbosity Examples
+
+```bash
+# Quiet mode (errors only)
+power-daemon-mgr -q set-profile-override Performance
+
+# Info level
+power-daemon-mgr -v refresh-full
+
+# Debug level
+power-daemon-mgr -vv list-profiles
+
+# Trace level (very verbose)
+power-daemon-mgr -vvv daemon
+```
+
+## Systemd Integration
+
+The daemon is typically managed by systemd:
+
+```bash
+# Start daemon
+sudo systemctl start power-daemon
+
+# Enable at boot
+sudo systemctl enable power-daemon
+
+# Check status
+sudo systemctl status power-daemon
+
+# View logs
+journalctl -u power-daemon -f
+```
+
+## Common Workflows
+
+### Initial Setup
+
+```bash
+# 1. Install and setup
+sudo power-daemon-mgr setup
+
+# 2. Start daemon
+sudo systemctl start power-daemon
+
+# 3. Verify installation
+power-daemon-mgr list-profiles
+```
+
+### Profile Switching
+
+```bash
+# Force high performance
+power-daemon-mgr set-profile-override Performance
+
+# Do work...
+
+# Return to automatic
+power-daemon-mgr reset-profile-override
+```
+
+### After Hardware Changes
+
+```bash
+# After plugging in USB device
+power-daemon-mgr refresh-usb
+
+# After docking laptop
+power-daemon-mgr refresh-pci
+
+# Full refresh after resume
+power-daemon-mgr refresh-full
+```
+
+### Debugging
+
+```bash
+# Check system capabilities
+power-daemon-mgr print-system-info
+
+# View active profiles
+power-daemon-mgr list-profiles
+
+# Test profile switching with verbose output
+power-daemon-mgr -vv set-profile-override Performance
+```
+
+## See Also
+
+- [CLI Reference](/api/cli-reference) - Detailed command reference
+- [Control Interface](/api/control-interface) - D-Bus API
+- [Config Schema](/api/config-schema) - Configuration file format

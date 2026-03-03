@@ -1,0 +1,101 @@
+---
+title: Introduction
+description: Power Options - All-In-One Linux GUI power management solution
+---
+
+# Power Options
+
+All-In-One blazingly fast Linux GUI Application for simple and advanced power management on any device.
+
+Power Options can be a drop-in replacement for any power-saving application, including TLP, auto-cpufreq, cpupower-gui, etc. Power Options covers all of the most common power saving settings and adds additional ones not present in any other application.
+
+## Intelligent Profile Generation
+
+Upon install, Power Options will analyze your system and intelligently generate a wide range of profiles based on the findings. These profiles are greatly optimized and shouldn't require intervention, unless you want more control.
+
+Most applications only allow two profiles: Battery Profile and AC profile. This is suboptimal for occasions where one might want greater control. Power Options uses a flexible profile system:
+
+- Have as many profiles as you please
+- Choose which profiles will be selected for Battery and AC
+- Temporarily override the profile selection to another one until you remove that override
+- Set a persistent override that will be kept across reboots
+
+## Available Frontends
+
+<CardGroup cols={2}>
+  <Card title="Native GTK Frontend" icon="desktop">
+    Simple, lightweight and native with a simple interface. Recommended for most users.
+  </Card>
+  <Card title="WebKit Frontend" icon="globe">
+    More advanced options and greater control. Not as lightweight. Recommended for advanced users and users looking to use power-options in tandem with another power management solution.
+  </Card>
+</CardGroup>
+
+## Key Features
+
+Power Options was made based on a recollection of all the tips and recommendations from the biggest Linux wikis and guides as well as other power saving applications.
+
+<CardGroup cols={3}>
+  <Card title="CPU Management" icon="microchip">
+    CPU options with individual CPU core control - a feature most power saving tools lack and was one of the main motivations for this project
+  </Card>
+  <Card title="GPU Control" icon="gpu-card">
+    GPU options for Intel and AMD graphics cards, including Intel RAPL (Running Average Power Limit) settings
+  </Card>
+  <Card title="System Sleep" icon="moon">
+    Configure suspend, screen turn off, and other sleep-related settings
+  </Card>
+  <Card title="Display Options" icon="display">
+    Screen brightness, resolution, and refresh rate control (resolution/refresh rate on webview frontend only)
+  </Card>
+  <Card title="Radio Control" icon="wifi">
+    Options for disabling radio components like Bluetooth, WiFi, and NFC
+  </Card>
+  <Card title="Network Options" icon="network-wired">
+    Advanced network configuration with greater control than alternative applications (Intel iwlwifi cards)
+  </Card>
+  <Card title="PCI & USB" icon="plug">
+    PCI and USB power management options
+  </Card>
+  <Card title="Storage" icon="hard-drive">
+    SATA and disk power management settings
+  </Card>
+  <Card title="Advanced Options" icon="sliders">
+    ASPM, kernel options, firmware settings, and audio configuration
+  </Card>
+</CardGroup>
+
+## Get Started
+
+<CardGroup cols={3}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Power Options via DistroPack, AUR, or from source
+  </Card>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get up and running in minutes with our quick start guide
+  </Card>
+  <Card title="Features" icon="list-check" href="/features/cpu-management">
+    Explore all the power management features available
+  </Card>
+</CardGroup>
+
+## System Requirements
+
+**Mandatory Dependencies:**
+- lspci
+- lsusb
+- acpi
+
+**Optional Dependencies:**
+- iwlwifi compatible network card for network configuration
+- Intel sound card for audio configuration
+- Intel/AMD GPU for GPU configuration
+- xrandr: resolution/refresh rate control
+- brightnessctl: brightness control
+- ifconfig: ethernet blocking
+- xset: screen turn off timeout
+- xautolock: system suspend timeout
+
+<Note>
+Power Options works best on systems with Intel or AMD components. Some features like network configuration are limited to Intel network cards using iwlwifi, and GPU configuration works with Intel (i915) and AMD (amdgpu/radeon) drivers.
+</Note>

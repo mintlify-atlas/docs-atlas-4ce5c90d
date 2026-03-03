@@ -1,0 +1,256 @@
+---
+title: Profile System
+description: Understanding Power Options' flexible profile system for managing power states
+---
+
+## What are Profiles?
+
+Profiles are the core configuration units in Power Options. Each profile defines a complete set of power management settings across all system components.
+
+### Profile Structure
+
+A profile is defined by the `Profile` struct and contains:
+
+```rust
+pub struct Profile {
+    pub profile_name: String,
+    pub base_profile: Option<DefaultProfileType>,
+    
+    pub sleep_settings: SleepSettings,
+    pub cpu_settings: CPUSettings,
+    pub cpu_core_settings: CPUCoreSettings,
+    pub screen_settings: ScreenSettings,
+    pub radio_settings: RadioSettings,
+    pub network_settings: NetworkSettings,
+    pub aspm_settings: ASPMSettings,
+    pub pci_settings: PCISettings,
+    pub usb_settings: USBSettings,
+    pub sata_settings: SATASettings,
+    pub kernel_settings: KernelSettings,
+    pub firmware_settings: FirmwareSettings,
+    pub audio_settings: AudioSettings,
+    pub gpu_settings: GpuSettings,
+    pub rapl_settings: IntelRaplSettings,
+}
+```
+
+Each profile encompasses settings for:
+- **Sleep** - Screen timeout and system suspend
+- **CPU** - Frequency scaling, governors, and per-core settings
+- **Screen** - Brightness and refresh rate
+- **Radio** - Bluetooth, WiFi, NFC control
+- **Network** - Advanced network driver settings
+- **Power Management** - ASPM, PCI, USB, SATA power states
+- **System** - Kernel parameters and firmware settings
+- **Hardware** - Audio, GPU, and Intel RAPL settings
+
+## Default Profile Types
+
+Power Options includes five default profile types that cover common usage scenarios:
+
+<CodeGroup>
+
+```rust Default Profile Types
+pub enum DefaultProfileType {
+    Superpowersave,      // "Powersave++"
+    Powersave,           // "Powersave"
+    Balanced,            // "Balanced"
+    Performance,         // "Performance"
+    Ultraperformance,    // "Performance++"
+}
+```
+
+</CodeGroup>
+
+### Profile Characteristics
+
+<CardGroup cols={2}>
+  <Card title="Powersave++" icon="battery-full">
+    Maximum battery life with aggressive power saving across all components
+  </Card>
+  <Card title="Powersave" icon="battery-three-quarters">
+    Good battery life while maintaining reasonable performance
+  </Card>
+  <Card title="Balanced" icon="scale-balanced">
+    Equal balance between performance and power consumption
+  </Card>
+  <Card title="Performance" icon="gauge-high">
+    Prioritizes performance with moderate power consumption
+  </Card>
+  <Card title="Performance++" icon="bolt">
+    Maximum performance with no power saving restrictions
+  </Card>
+</CardGroup>
+
+## Profile Inheritance
+
+Profiles support inheritance through the `base_profile` field. When a profile inherits from a default type:
+
+```toml Example Profile
+profile_name = "My Custom Profile"
+base_profile = "Balanced"
+
+[cpu_settings]
+# Only override specific settings
+governor = "performance"
+# All other settings inherit from Balanced
+```
+
+<Info>
+Inheritance allows you to start with a well-tested default and only customize the settings you need to change.
+</Info>
+
+### How Inheritance Works
+
+From `profile.rs:178`:
+
+```rust
+pub fn get_original_values(&self, system_info: &SystemInfo) -> Profile {
+    if let Some(base_profile_type) = self.base_profile {
+        profiles_generator::create_default(
+            &self.profile_name,
+            base_profile_type,
+            system_info
+        )
+    } else {
+        profiles_generator::create_empty(&self.profile_name)
+    }
+}
+```
+
+When you specify a `base_profile`, Power Options:
+1. Generates the complete default profile based on your system
+2. Overlays your custom settings on top
+3. Uses default values for any settings you didn't specify
+
+## AC vs Battery Profile Selection
+
+Power Options automatically switches profiles based on power source:
+
+```toml config.toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+```
+
+- **`ac_profile`** - Active when plugged into AC power
+- **`bat_profile`** - Active when running on battery
+
+<Tip>
+Set `ac_profile` to a performance-oriented profile and `bat_profile` to a power-saving profile for optimal battery life and performance.
+</Tip>
+
+## Profile Override System
+
+Power Options provides two types of profile overrides:
+
+### Temporary Override
+
+Temporary overrides last until removed or the daemon restarts:
+
+```bash
+# Set temporary override
+power-daemon-mgr set-profile-override "Performance++"
+
+# Remove override (returns to AC/battery selection)
+power-daemon-mgr reset-profile-override
+```
+
+From `lib.rs:72`:
+
+```rust
+pub fn set_profile_override(&mut self, name: String) {
+    self.temporary_override = Some(name);
+    self.update_full();
+}
+
+pub fn remove_profile_override(&mut self) {
+    self.temporary_override = None;
+    self.update_full();
+}
+```
+
+### Persistent Override
+
+Persistent overrides are stored in the configuration and survive reboots:
+
+```toml config.toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+profile_override = "Balanced"  # Always use Balanced
+```
+
+<Warning>
+When a profile override is set, it takes precedence over both AC and battery profile settings.
+</Warning>
+
+## Profile Application
+
+When a profile is applied, all settings are updated in parallel for maximum performance:
+
+```rust profile.rs:70
+pub fn apply_all(&self) {
+    info!("Applying profile: {}", self.profile_name);
+    
+    let settings_functions: Vec<Box<dyn FnOnce() + Send>> = vec![
+        Box::new(|| self.sleep_settings.apply()),
+        Box::new(|| {
+            self.cpu_settings.apply();
+            self.cpu_core_settings.apply();
+        }),
+        Box::new(|| self.screen_settings.apply()),
+        // ... all other settings
+    ];
+    
+    settings_functions.into_par_iter().for_each(|f| f());
+}
+```
+
+### Reduced Updates
+
+For efficiency, Power Options can update only specific components:
+
+```rust
+pub fn update_reduced(&mut self, reduced_update: ReducedUpdate) {
+    self.profiles_info.active_profile = self.pick_profile();
+    self.profiles_info
+        .get_active_profile()
+        .apply_reduced(&reduced_update);
+}
+```
+
+This allows targeted updates when only USB devices or PCI devices change, without reapplying the entire profile.
+
+## Creating Custom Profiles
+
+Profiles are stored as TOML files in `/etc/power-options/profiles/`:
+
+```toml My Profile.toml
+profile_name = "My Profile"
+base_profile = "Balanced"
+
+[sleep_settings]
+turn_off_screen_after = 10
+suspend_after = 30
+
+[cpu_settings]
+governor = "powersave"
+min_freq = 800000
+max_freq = 2400000
+
+# Override any other settings as needed
+```
+
+<Note>
+Profiles are intelligently generated based on your system hardware. Settings for unavailable hardware are automatically excluded.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Daemon Architecture" icon="diagram-project" href="/core-concepts/daemon-architecture">
+    Learn how the daemon manages profiles and system state
+  </Card>
+  <Card title="Configuration" icon="gear" href="/configuration/config-file">
+    Explore all available profile settings
+  </Card>
+</CardGroup>

@@ -1,0 +1,168 @@
+---
+title: GPU Management
+description: Configure Intel and AMD GPU power profiles and frequency control
+---
+
+Power Options supports GPU power management for Intel and AMD graphics cards through the `GpuSettings` struct.
+
+## Supported Drivers
+
+- **Intel**: `i915` driver
+- **AMD**: `amdgpu` and `radeon` drivers
+
+## Intel GPU Control
+
+Intel GPU management is available through the `i915` driver module.
+
+### Frequency Control
+
+Set minimum, maximum, and boost frequencies (in MHz):
+
+```toml
+[gpu_settings]
+intel_min = 300
+intel_max = 1200
+intel_boost = 1300
+```
+
+<Info>
+Frequency values are in MHz and control the GPU's render clock speed.
+</Info>
+
+### How It Works
+
+Intel GPU settings are applied through sysfs at `/sys/class/drm/cardX/`:
+- `gt_min_freq_mhz` - Minimum GPU frequency
+- `gt_max_freq_mhz` - Maximum GPU frequency
+- `gt_boost_freq_mhz` - Boost frequency for short bursts
+
+<Note>
+When setting both min and max frequencies, Power Options intelligently orders the writes to avoid conflicts (e.g., if min > current max, max is set first).
+</Note>
+
+## AMD GPU Control
+
+AMD GPU support varies based on the driver module in use.
+
+### Modern AMD GPU (`amdgpu` driver)
+
+For modern AMD cards using the `amdgpu` driver:
+
+```toml
+[gpu_settings]
+amd_dpm_perf_level = "low"
+```
+
+Available performance levels:
+- `auto` - Automatic power management
+- `low` - Low performance, maximum power saving
+- `high` - High performance
+- `manual` - Manual control via additional interfaces
+
+### Legacy DPM (`radeon` driver)
+
+For older AMD cards using the `radeon` driver, two settings are available:
+
+#### Performance Level
+
+```toml
+[gpu_settings]
+amd_dpm_perf_level = "low"
+```
+
+#### Power State
+
+```toml
+[gpu_settings]
+amd_dpm_power_state = "battery"
+```
+
+Available power states:
+- `battery` - Maximum power saving
+- `balanced` - Balanced performance
+- `performance` - Maximum performance
+
+### Very Old Radeon Cards (Legacy)
+
+For very old radeon cards without DPM support:
+
+```toml
+[gpu_settings]
+amd_power_profile = "low"
+```
+
+Available profiles:
+- `low` - Low power mode
+- `mid` - Medium power
+- `high` - High power
+- `auto` - Automatic
+- `default` - Default profile
+
+<Note>
+Legacy power profile mode automatically sets `power_method` to "profile" in sysfs.
+</Note>
+
+## Driver Detection
+
+Power Options automatically detects which GPU driver is in use by:
+
+1. Iterating through `/sys/class/drm/card*` entries
+2. Following the `device/driver` symlink
+3. Identifying the driver (i915, amdgpu, or radeon)
+4. Applying the appropriate settings for that driver
+
+## Complete Examples
+
+### Intel Laptop - Power Saving
+
+```toml
+[gpu_settings]
+intel_min = 300
+intel_max = 750
+intel_boost = 800
+```
+
+### Intel Laptop - Performance
+
+```toml
+[gpu_settings]
+intel_min = 800
+intel_max = 1300
+intel_boost = 1350
+```
+
+### AMD Modern - Power Saving
+
+```toml
+[gpu_settings]
+amd_dpm_perf_level = "low"
+```
+
+### AMD Legacy - Balanced
+
+```toml
+[gpu_settings]
+amd_dpm_perf_level = "auto"
+amd_dpm_power_state = "balanced"
+```
+
+### AMD Very Old - Battery Mode
+
+```toml
+[gpu_settings]
+amd_power_profile = "low"
+```
+
+## Multi-GPU Systems
+
+Power Options applies settings to **all** detected GPUs of the same type. If you have multiple Intel or AMD GPUs, all will receive the same configuration.
+
+## Limitations
+
+<Info>
+GPU configuration only works with:
+- Intel cards using the `i915` driver
+- AMD cards using the `amdgpu` or `radeon` drivers
+
+NVIDIA GPUs are not currently supported.
+</Info>

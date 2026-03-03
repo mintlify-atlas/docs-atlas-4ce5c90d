@@ -1,0 +1,241 @@
+---
+title: Network and Radio Control
+description: Configure WiFi power saving, radio blocking, and Intel network card settings
+---
+
+Power Options provides two main categories for wireless control: radio blocking (`RadioSettings`) and network card power management (`NetworkSettings`).
+
+## Radio Settings
+
+The `RadioSettings` struct uses `rfkill` to block/unblock wireless radios.
+
+### WiFi Control
+
+Block or unblock WiFi radios:
+
+```toml
+[radio_settings]
+block_wifi = true
+```
+
+This executes `rfkill block wifi` or `rfkill unblock wifi` depending on the value.
+
+### Bluetooth Control
+
+Block or unblock Bluetooth radios:
+
+```toml
+[radio_settings]
+block_bt = true
+```
+
+### NFC Control
+
+Block or unblock NFC radios:
+
+```toml
+[radio_settings]
+block_nfc = true
+```
+
+### Complete Radio Example
+
+```toml
+[radio_settings]
+block_wifi = false
+block_nfc = true
+block_bt = true
+```
+
+This configuration keeps WiFi enabled while disabling NFC and Bluetooth for power savings.
+
+<Info>
+Radio blocking settings use the `rfkill` utility, which should be available on most Linux systems.
+</Info>
+
+## Network Settings
+
+The `NetworkSettings` struct provides advanced power management for Intel network cards using the `iwlwifi` driver.
+
+### Ethernet Control
+
+Disable all ethernet interfaces:
+
+```toml
+[network_settings]
+disable_ethernet = true
+```
+
+This iterates through `/sys/class/net` and runs `ifconfig <interface> down` on all ethernet devices (type 1).
+
+<Note>
+Requires the `ifconfig` command to be installed. Without it, ethernet settings are ignored.
+</Note>
+
+### WiFi Standard Disabling
+
+Disable specific WiFi standards to save power:
+
+```toml
+[network_settings]
+disable_wifi_7 = true   # Disable 802.11be
+disable_wifi_6 = true   # Disable 802.11ax
+disable_wifi_5 = false  # Keep 802.11ac enabled
+```
+
+These settings control the `iwlwifi` driver parameters:
+- `disable_11be` - WiFi 7 (802.11be)
+- `disable_11ax` - WiFi 6 (802.11ax)
+- `disable_11ac` - WiFi 5 (802.11ac)
+
+### Power Save Mode
+
+Enable or disable WiFi power saving:
+
+```toml
+[network_settings]
+enable_power_save = true
+```
+
+Sets the `power_save` parameter in the `iwlwifi` driver.
+
+### Power Level
+
+Set the WiFi power level (0-5):
+
+```toml
+[network_settings]
+power_level = 5
+```
+
+<Info>
+Higher values (5) provide better performance with more power consumption. Lower values (0-1) save power but may reduce performance.
+</Info>
+
+### Power Scheme
+
+Set the WiFi power scheme:
+
+```toml
+[network_settings]
+power_scheme = 3
+```
+
+Available values:
+- `1` - Active (maximum performance)
+- `2` - Balanced
+- `3` - Low power
+
+**Driver Compatibility:**
+- **iwlmvm** (modern): Sets `power_scheme` parameter directly
+- **iwldvm** (older): Sets `force_cam=0` when power_scheme is 3
+
+### U-APSD (Automatic Power Save Delivery)
+
+Enable or disable U-APSD:
+
+```toml
+[network_settings]
+enable_uapsd = false
+```
+
+<Note>
+U-APSD can significantly reduce performance in some scenarios. Disable it (false) if you experience WiFi performance issues, even with power saving enabled.
+</Note>
+
+## Intel Network Card Driver Support
+
+Network settings require Intel network cards with specific firmware modules:
+
+### Supported Modules
+
+- **iwlmvm** - Modern Intel WiFi module (most common)
+- **iwldvm** - Older Intel WiFi module
+- **iwlwifi** - Base driver (required)
+
+<Info>
+Power Options automatically detects which firmware module is in use by checking for `/sys/module/iwlmvm` or `/sys/module/iwldvm`.
+</Info>
+
+### How Module Reloading Works
+
+When applying network kernel module settings, Power Options:
+
+1. Unloads the firmware module (`modprobe -r iwlmvm` or `iwldvm`)
+2. Unloads the base driver (`modprobe -r iwlwifi`)
+3. Reloads the firmware module with new parameters
+4. Reloads the base driver with new parameters
+
+<Note>
+Module reloading will briefly disconnect your WiFi. Settings are only applied when at least one network module setting is configured.
+</Note>
+
+## Complete Examples
+
+### Maximum Power Saving
+
+```toml
+[radio_settings]
+block_bt = true
+block_nfc = true
+
+[network_settings]
+disable_wifi_7 = true
+disable_wifi_6 = true
+enable_power_save = true
+power_level = 0
+power_scheme = 3
+enable_uapsd = false
+```
+
+### Balanced WiFi
+
+```toml
+[radio_settings]
+block_nfc = true
+
+[network_settings]
+enable_power_save = true
+power_level = 3
+power_scheme = 2
+```
+
+### Performance Mode
+
+```toml
+[radio_settings]
+# All radios enabled
+
+[network_settings]
+enable_power_save = false
+power_level = 5
+power_scheme = 1
+```
+
+### Airplane Mode
+
+```toml
+[radio_settings]
+block_wifi = true
+block_bt = true
+block_nfc = true
+
+[network_settings]
+disable_ethernet = true
+```
+
+## Limitations
+
+<Info>
+**Intel Network Cards Only**: Advanced network power management settings (power_level, power_scheme, etc.) only work with Intel network cards using the `iwlwifi` driver.
+
+Other network cards may support basic power saving through different mechanisms not covered by Power Options.
+</Info>
+
+## Implementation Details
+
+Network and radio settings are located at:
+- profile.rs:545-578 - RadioSettings struct
+- profile.rs:580-710 - NetworkSettings struct
+
+Ethernet detection uses device type from `/sys/class/net/<interface>/type` (type 1 = ethernet).

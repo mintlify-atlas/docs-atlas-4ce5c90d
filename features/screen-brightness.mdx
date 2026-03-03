@@ -1,0 +1,267 @@
+---
+title: Screen Brightness and Display Control
+description: Control screen brightness, resolution, and refresh rate
+---
+
+The `ScreenSettings` struct provides control over display brightness, resolution, and refresh rate.
+
+## Brightness Control
+
+Set screen brightness as a percentage:
+
+```toml
+[screen_settings]
+brightness = 50  # 50% brightness
+```
+
+<Info>
+Brightness values are percentages (0-100) and are applied using the `brightnessctl` utility.
+</Info>
+
+### How It Works
+
+Brightness control executes:
+```bash
+brightnessctl s 50%
+```
+
+This sets the brightness to the specified percentage of maximum.
+
+<Note>
+The `brightnessctl` command must be installed for brightness control to work. If it's not present, Power Options will log an error and skip brightness settings.
+</Note>
+
+### Complete Brightness Examples
+
+```toml
+# Battery profile - dim screen
+[screen_settings]
+brightness = 30
+```
+
+```toml
+# AC profile - brighter screen
+[screen_settings]
+brightness = 80
+```
+
+```toml
+# Night mode - very dim
+[screen_settings]
+brightness = 15
+```
+
+## Resolution Control
+
+Set the screen resolution:
+
+```toml
+[screen_settings]
+resolution = "1920x1080"
+```
+
+### How It Works
+
+Resolution control uses the `xrandr` command:
+```bash
+xrandr --mode 1920x1080
+```
+
+<Info>
+Resolution must be one of the modes supported by your display. Use `xrandr` in terminal to see available resolutions.
+</Info>
+
+## Refresh Rate Control
+
+Set the screen refresh rate:
+
+```toml
+[screen_settings]
+refresh_rate = "60"
+```
+
+### How It Works
+
+Refresh rate control uses:
+```bash
+xrandr -r 60
+```
+
+<Note>
+Lowering refresh rate (e.g., from 144Hz to 60Hz) can save significant power on battery.
+</Note>
+
+## X11 Requirement
+
+<Info>
+Resolution and refresh rate control require **X11** and the `xrandr` utility. These features are not available on Wayland.
+
+Brightness control via `brightnessctl` works on both X11 and Wayland.
+</Info>
+
+## Complete Examples
+
+### Battery Profile - Power Saving
+
+```toml
+[screen_settings]
+resolution = "1920x1080"
+refresh_rate = "60"
+brightness = 30
+```
+
+Lower resolution, standard refresh rate, and dimmed screen for maximum battery life.
+
+### AC Profile - Performance
+
+```toml
+[screen_settings]
+resolution = "2560x1440"
+refresh_rate = "144"
+brightness = 80
+```
+
+Full resolution and high refresh rate when plugged in.
+
+### Presentation Mode
+
+```toml
+[screen_settings]
+resolution = "1920x1080"
+refresh_rate = "60"
+brightness = 100
+```
+
+Standard resolution at maximum brightness for presentations.
+
+### Night Mode
+
+```toml
+[screen_settings]
+brightness = 10
+```
+
+Only adjust brightness, keeping current resolution and refresh rate.
+
+## Dynamic Brightness Based on Profile
+
+You can create different profiles with different brightness levels:
+
+**battery.toml:**
+```toml
+[screen_settings]
+brightness = 25
+```
+
+**ac.toml:**
+```toml
+[screen_settings]
+brightness = 75
+```
+
+**performance.toml:**
+```toml
+[screen_settings]
+brightness = 100
+```
+
+Power Options will automatically adjust brightness when switching profiles.
+
+## Required Dependencies
+
+### Brightness Control
+
+- **brightnessctl** - Required for brightness control
+  ```bash
+  # Debian/Ubuntu
+  sudo apt install brightnessctl
+  
+  # Fedora
+  sudo dnf install brightnessctl
+  
+  # Arch
+  sudo pacman -S brightnessctl
+  ```
+
+### Resolution and Refresh Rate (X11 Only)
+
+- **xrandr** - Usually pre-installed with X11
+  ```bash
+  # Debian/Ubuntu
+  sudo apt install x11-xserver-utils
+  
+  # Fedora
+  sudo dnf install xrandr
+  
+  # Arch
+  sudo pacman -S xorg-xrandr
+  ```
+
+## Finding Available Values
+
+### List Available Resolutions and Refresh Rates
+
+```bash
+xrandr
+```
+
+Output example:
+```
+Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 194mm
+   1920x1080     60.00*+  59.93    48.00  
+   1680x1050     59.95  
+   1400x1050     59.98  
+   1600x900      59.99  
+```
+
+Available resolutions are listed on the left, refresh rates on the right.
+
+### Check Current Brightness Range
+
+```bash
+brightnessctl
+```
+
+Output example:
+```
+Device 'intel_backlight' of class 'backlight':
+	Current brightness: 500 (50%)
+	Max brightness: 1000
+```
+
+## Troubleshooting
+
+### Brightness Control Not Working
+
+1. Ensure `brightnessctl` is installed
+2. Check if backlight device exists:
+   ```bash
+   ls /sys/class/backlight/
+   ```
+3. Verify brightnessctl can detect devices:
+   ```bash
+   brightnessctl --list
+   ```
+
+### Resolution/Refresh Rate Not Working
+
+1. Ensure you're using X11 (not Wayland):
+   ```bash
+   echo $XDG_SESSION_TYPE
+   ```
+2. Check if xrandr is installed:
+   ```bash
+   which xrandr
+   ```
+3. Verify the resolution/refresh rate is supported:
+   ```bash
+   xrandr
+   ```
+
+## Implementation Details
+
+Screen settings are located at:
+- profile.rs:503-543 - ScreenSettings struct
+
+Settings are applied as graphical commands (run in the user's X session context) rather than root commands.

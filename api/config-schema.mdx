@@ -1,0 +1,279 @@
+---
+title: Config Schema
+description: TOML configuration schema for Power Options
+---
+
+The main configuration file defines which profiles to use for AC and battery power.
+
+## File Location
+
+```
+/etc/power-options/config.toml
+```
+
+## Schema
+
+### Config
+
+Main configuration structure.
+
+<ParamField path="ac_profile" type="string" required>
+  Profile name to use when on AC power
+  
+  Must match one of the profile names in the `profiles` list.
+</ParamField>
+
+<ParamField path="bat_profile" type="string" required>
+  Profile name to use when on battery power
+  
+  Must match one of the profile names in the `profiles` list.
+</ParamField>
+
+<ParamField path="profile_override" type="string" optional>
+  Currently active profile override
+  
+  When set, this profile is used regardless of power source. Set via `set-profile-override` command.
+  
+  Default: `null` (no override)
+</ParamField>
+
+<ParamField path="profiles" type="array" required>
+  List of available profile names
+  
+  Each name must correspond to a `.toml` file in `/etc/power-options/profiles/`.
+  
+  Example: `["Performance", "Balanced", "Powersave"]`
+</ParamField>
+
+## Example Configuration
+
+### Default Configuration
+
+```toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+profile_override = null
+profiles = ["Performance", "Balanced", "Powersave"]
+```
+
+### Custom Profiles
+
+```toml
+ac_profile = "High Performance"
+bat_profile = "Battery Saver"
+profiles = [
+    "High Performance",
+    "Balanced",
+    "Battery Saver",
+    "Gaming",
+    "Silent"
+]
+```
+
+### Single Profile System
+
+```toml
+# Use same profile for AC and battery
+ac_profile = "Default"
+bat_profile = "Default"
+profiles = ["Default"]
+```
+
+## Profile Files
+
+For each profile name in the `profiles` list, a corresponding file must exist:
+
+```
+/etc/power-options/profiles/<profile_name>.toml
+```
+
+Examples:
+- `/etc/power-options/profiles/Performance.toml`
+- `/etc/power-options/profiles/Balanced.toml`
+- `/etc/power-options/profiles/Powersave.toml`
+
+See: [Profile Schema](/api/profile-schema)
+
+## Validation Rules
+
+<Warning>
+  The daemon validates configuration on startup and when updated via D-Bus.
+</Warning>
+
+1. **Profile Existence**: `ac_profile` and `bat_profile` must exist in `profiles` list
+2. **File Existence**: Each profile in `profiles` must have a corresponding `.toml` file
+3. **Valid TOML**: Configuration must be valid TOML syntax
+4. **Unique Names**: Profile names must be unique
+
+## Updating Configuration
+
+### Via D-Bus (Programmatic)
+
+```rust
+use power_daemon::communication::client::ControlClient;
+
+let client = ControlClient::new().await?;
+let mut config = client.get_config().await?;
+
+config.ac_profile = "Performance".to_string();
+config.bat_profile = "Powersave".to_string();
+
+client.update_config(config).await?;
+```
+
+### Via File Edit (Manual)
+
+```bash
+# Edit configuration
+sudo nano /etc/power-options/config.toml
+
+# Restart daemon to apply
+sudo systemctl restart power-daemon
+
+# Or reload without restart (if daemon supports it)
+power-daemon-mgr refresh-full
+```
+
+## Default Behavior
+
+If configuration file is missing or invalid, the daemon creates a default configuration:
+
+```toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+profiles = ["Performance", "Balanced", "Powersave"]
+```
+
+And generates default profile files for Performance, Balanced, and Powersave.
+
+## Configuration Migration
+
+The daemon automatically migrates old configuration formats:
+
+1. Parse existing config
+2. If parsing fails, merge with default config
+3. Remove duplicate profile names
+4. Save updated config
+
+This ensures backward compatibility across versions.
+
+## Profile Override Persistence
+
+<Note>
+  Profile overrides do NOT persist across system reboots.
+</Note>
+
+The `profile_override` field is managed by the daemon and typically should not be manually edited.
+
+Override behavior:
+- Set via: `power-daemon-mgr set-profile-override <name>`
+- Clear via: `power-daemon-mgr reset-profile-override`
+- Cleared on: Daemon restart or system reboot
+- Persists during: Daemon reload
+
+## Example Workflows
+
+### Add New Profile
+
+```bash
+# 1. Create profile file
+sudo cp /etc/power-options/profiles/Balanced.toml \
+        /etc/power-options/profiles/Gaming.toml
+
+# 2. Edit profile settings
+sudo nano /etc/power-options/profiles/Gaming.toml
+
+# 3. Add to config
+sudo nano /etc/power-options/config.toml
+# Add "Gaming" to profiles array
+
+# 4. Restart daemon
+sudo systemctl restart power-daemon
+
+# 5. Verify
+power-daemon-mgr list-profiles
+```
+
+### Switch Default Profiles
+
+```bash
+# Edit config
+sudo nano /etc/power-options/config.toml
+
+# Change:
+# ac_profile = "High Performance"
+# bat_profile = "Battery Saver"
+
+# Restart daemon
+sudo systemctl restart power-daemon
+
+# Current profile will update automatically
+# based on current power source
+```
+
+### Reset to Defaults
+
+```bash
+# Backup current config
+sudo cp /etc/power-options/config.toml \
+        /etc/power-options/config.toml.backup
+
+# Regenerate defaults
+sudo power-daemon-mgr generate-base-files \
+  --path /etc/power-options \
+  --program-path /usr/bin/power-daemon-mgr
+
+# Restart daemon
+sudo systemctl restart power-daemon
+```
+
+## Troubleshooting
+
+### Daemon Won't Start
+
+```bash
+# Check config syntax
+toml-check /etc/power-options/config.toml
+
+# View daemon logs
+journalctl -u power-daemon -n 50
+
+# Verify profile files exist
+for profile in $(toml-get profiles /etc/power-options/config.toml); do
+    ls -l "/etc/power-options/profiles/$profile.toml"
+done
+```
+
+### Profile Not Switching
+
+```bash
+# Check for override
+power-daemon-mgr list-profiles
+
+# Remove override if present
+power-daemon-mgr reset-profile-override
+
+# Check power source
+cat /sys/class/power_supply/AC/online
+# 1 = AC power (should use ac_profile)
+# 0 = Battery (should use bat_profile)
+```
+
+### Invalid Profile Name
+
+```bash
+# Error: Profile not found
+# Solution: Verify profile exists in config
+grep profiles /etc/power-options/config.toml
+
+# List actual profile files
+ls /etc/power-options/profiles/
+
+# Names must match (case-sensitive)
+```
+
+## See Also
+
+- [Profile Schema](/api/profile-schema) - Profile configuration format
+- [Control Interface](/api/control-interface) - Programmatic configuration updates
+- [CLI Reference](/api/cli-reference) - Command-line configuration management

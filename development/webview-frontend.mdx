@@ -1,0 +1,347 @@
+---
+title: WebView Frontend Development
+description: Guide to developing and building the WebView frontend
+---
+
+The WebView frontend provides an advanced interface for Power Options with detailed controls. It's built with the Dioxus framework and WebKit.
+
+## Overview
+
+The WebView frontend is recommended for:
+- Advanced users who want granular control
+- Users running Power Options alongside other power management tools
+- Development and debugging (more detailed information display)
+- Users who prefer web-based interfaces
+
+## Dependencies
+
+### Rust Dependencies
+
+From `crates/frontend-webview/Cargo.toml`:
+
+```toml
+[dependencies]
+# Debug
+tracing = "0.1.40"
+dioxus-logger = "0.5.0"
+
+dioxus = { version = "0.5", features = ["desktop"] }
+
+power-daemon = { version = "*", path = "../power-daemon", features = [
+    "client",
+] }
+labels = { path = "../labels" }
+tokio = { version = "1.38.1", features = ["full"] }
+```
+
+### Key Framework: Dioxus
+
+**Dioxus** is a React-like framework for building desktop and web applications in Rust:
+
+- **Version 0.5** with desktop features
+- Component-based architecture
+- Reactive state management
+- Hot reload support for fast development
+- Uses WebKit for rendering
+
+### System Build Dependencies
+
+Before building, install the development libraries:
+
+**Debian/Ubuntu:**
+```bash
+sudo apt install libsoup-3.0-dev libwebkit2gtk-4.1-dev libxdo-dev
+```
+
+**Fedora:**
+```bash
+sudo dnf install libsoup3-devel webkit2gtk4.1-devel libxdo-devel
+```
+
+**Arch Linux:**
+```bash
+sudo pacman -S libsoup3 webkit2gtk-4.1 xdotool
+```
+
+### Dioxus CLI Requirement
+
+The WebView frontend requires `dioxus-cli` for building:
+
+```bash
+cargo install dioxus-cli
+```
+
+The CLI provides:
+- `dx build` - Build the application
+- `dx serve` - Run development server with hot reload
+- `dx clean` - Clean build artifacts
+
+<Note>
+Make sure `~/.cargo/bin` is in your PATH to use the `dx` command.
+</Note>
+
+### Runtime Dependencies
+
+**Required:**
+- `webkit2gtk` - WebKit rendering engine
+
+**Optional (for full functionality):**
+- `xrandr` - Display configuration (resolution/refresh rate)
+- `brightnessctl` - Brightness control
+- `xset` - Screen timeout
+- `xautolock` - Auto-suspend
+
+## Project Structure
+
+```
+frontend-webview/
+├── src/
+│   ├── main.rs              # Application entry point
+│   ├── app.rs               # Root component
+│   ├── components/          # UI components
+│   ├── hooks/               # Custom Dioxus hooks
+│   └── utils/               # Helper functions
+├── assets/                  # Static assets (CSS, images)
+├── Dioxus.toml             # Dioxus configuration
+├── Cargo.toml
+└── README.md
+```
+
+## Development Workflow
+
+### Hot Reload Development
+
+From the WebView frontend README:
+
+```bash
+cd crates/frontend-webview
+dx serve --hot-reload --platform desktop
+```
+
+This provides:
+- Automatic rebuilds on file changes
+- Live reload in the application
+- Fast iteration cycle
+- Development-mode optimizations
+
+<Steps>
+  <Step title="Start the daemon">
+    Ensure the daemon is running:
+    ```bash
+    sudo systemctl start power-options-daemon
+    ```
+  </Step>
+
+  <Step title="Launch dev server">
+    ```bash
+    cd crates/frontend-webview
+    dx serve --hot-reload --platform desktop
+    ```
+  </Step>
+
+  <Step title="Make changes">
+    Edit source files and see changes reflected immediately in the running application.
+  </Step>
+</Steps>
+
+### Building for Release
+
+Build an optimized release binary:
+
+```bash
+cd crates/frontend-webview
+dx build --release
+```
+
+The binary will be located at `../../target/release/frontend`.
+
+## Building and Installing
+
+The complete installation process via the install script:
+
+<Steps>
+  <Step title="Install build dependencies">
+    Install WebKit and other development packages for your distribution (see above).
+  </Step>
+
+  <Step title="Install Dioxus CLI">
+    ```bash
+    cargo install dioxus-cli
+    ```
+  </Step>
+
+  <Step title="Clone and navigate">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    ```
+  </Step>
+
+  <Step title="Run the install script">
+    ```bash
+    ./install-webview.sh
+    ```
+    
+    This script performs:
+    ```bash
+    # Install the daemon first
+    ./install-daemon.sh
+    
+    # Build the WebView frontend
+    cd ../crates/frontend-webview
+    dx build --release
+    
+    # Install to system
+    sudo cp -f ../target/release/frontend /usr/bin/power-options-webview
+    sudo mkdir -p /usr/lib/power-options-webview
+    sudo cp -r assets /usr/lib/power-options-webview
+    sudo cp -f ../icon.png /usr/share/icons/power-options-webview.png
+    sudo cp -f ../install/power-options-webview.desktop /usr/share/applications/
+    ```
+  </Step>
+
+  <Step title="Set up daemon (first install only)">
+    ```bash
+    ./setup.sh
+    ```
+  </Step>
+</Steps>
+
+<Note>
+If you see D-Bus related issues after installation, restart your system.
+</Note>
+
+## Dioxus Component Pattern
+
+Dioxus uses a React-like component architecture:
+
+```rust
+use dioxus::prelude::*;
+
+#[component]
+fn MyComponent(cx: Scope) -> Element {
+    // State management
+    let mut count = use_state(cx, || 0);
+    
+    // Event handlers
+    let increment = move |_| {
+        count += 1;
+    };
+    
+    // Render UI
+    render! {
+        div {
+            h1 { "Count: {count}" }
+            button { onclick: increment, "Increment" }
+        }
+    }
+}
+```
+
+### Key Concepts
+
+**Components**
+- Functions marked with `#[component]`
+- Accept `Scope` parameter
+- Return `Element`
+
+**Hooks**
+- `use_state` - Local component state
+- `use_effect` - Side effects
+- `use_context` - Share state across components
+- `use_future` - Async operations
+
+**RSX**
+- Rust-based JSX-like syntax
+- Type-safe HTML generation
+- Supports Rust expressions
+
+## D-Bus Communication
+
+The WebView frontend uses the `power-daemon` crate client features:
+
+```toml
+power-daemon = { version = "*", path = "../power-daemon", features = ["client"] }
+```
+
+Typical async operations:
+
+```rust
+let profiles = use_future(cx, (), |_| async move {
+    get_profiles_from_daemon().await
+});
+```
+
+## Styling
+
+The WebView frontend uses:
+- Custom CSS in the `assets/` directory
+- Inline styles via Dioxus attributes
+- Responsive design for different window sizes
+
+## Debugging
+
+Enable debug logging:
+
+```bash
+RUST_LOG=debug dx serve --hot-reload --platform desktop
+```
+
+The frontend uses:
+- `tracing` crate for structured logging
+- `dioxus-logger` for Dioxus-specific debugging
+
+## Advanced Features
+
+The WebView frontend includes advanced features not in the GTK frontend:
+
+- **Resolution/Refresh Rate Control** - Full display configuration (X11 only)
+- **Per-Core CPU Settings** - Individual core frequency and governor control
+- **Detailed Profile Comparison** - Side-by-side profile comparison
+- **Advanced Network Options** - Granular iwlwifi settings
+- **Profile Import/Export** - Share profiles between systems
+
+<Note>
+Resolution and refresh rate controls are only available on X11, not Wayland.
+</Note>
+
+## Common Development Tasks
+
+### Adding a New Settings Page
+
+1. Create a new component file in `src/components/`
+2. Define the component with `#[component]`
+3. Add routing to the new component
+4. Implement D-Bus calls for daemon communication
+
+### Updating UI for New Profile Settings
+
+1. Update the component that displays settings
+2. Add form inputs for the new setting
+3. Update the state management
+4. Call daemon D-Bus methods to persist changes
+
+### Optimizing Asset Loading
+
+Assets are installed to `/usr/lib/power-options-webview/assets/`. Ensure:
+- Images are optimized for size
+- CSS is minified in release builds
+- Fonts are subset if custom fonts are used
+
+## Testing
+
+Test the WebView frontend:
+
+1. **Hot reload testing** - Use `dx serve` for rapid iteration
+2. **Release build testing** - Test with `dx build --release`
+3. **Cross-profile testing** - Verify all profile types load correctly
+4. **Error handling** - Test with daemon stopped, network issues, etc.
+5. **Browser DevTools** - Use WebKit inspector for debugging (if available)
+
+## Performance Considerations
+
+- WebView frontend uses more memory than GTK (typical for web-based UIs)
+- Startup time is slightly longer due to WebKit initialization
+- Rendering performance is excellent for typical usage
+- Consider lazy loading for large profile lists

@@ -1,0 +1,151 @@
+---
+title: API Overview
+description: Overview of Power Options API interfaces and integration methods
+---
+
+Power Options provides multiple interfaces for controlling and monitoring power management settings on Linux systems.
+
+## Integration Methods
+
+Power Options can be integrated through three primary interfaces:
+
+### D-Bus Interfaces
+
+The daemon exposes two D-Bus interfaces under the service `io.github.thealexdev23.power_daemon`:
+
+- **Control Interface**: Manage profiles, configuration, and system updates
+  - Interface: `io.github.thealexdev23.power_daemon.control`
+  - Path: `/io/github/thealexdev23/power_daemon/control`
+  - See: [Control Interface Reference](/api/control-interface)
+
+- **System Info Interface**: Query hardware and system information
+  - Interface: `io.github.thealexdev23.power_daemon.system_info`
+  - Path: `/io/github/thealexdev23/power_daemon/system_info`
+  - See: [System Info Interface Reference](/api/system-info-interface)
+
+### CLI Tool
+
+The `power-daemon-mgr` command-line tool provides convenient access to daemon functionality:
+
+```bash
+# List available profiles
+power-daemon-mgr list-profiles
+
+# Set a profile override
+power-daemon-mgr set-profile-override Performance
+
+# Refresh hardware settings
+power-daemon-mgr refresh-full
+```
+
+See: [Daemon Manager Reference](/api/daemon-manager) and [CLI Reference](/api/cli-reference)
+
+### Configuration Files
+
+Power Options uses TOML configuration files:
+
+- **Main Configuration**: `/etc/power-options/config.toml`
+  - Defines AC/battery profiles and profile list
+  - See: [Config Schema](/api/config-schema)
+
+- **Profile Definitions**: `/etc/power-options/profiles/*.toml`
+  - Individual profile settings for CPU, GPU, USB, etc.
+  - See: [Profile Schema](/api/profile-schema)
+
+## Usage Examples
+
+### D-Bus via Command Line
+
+```bash
+# Get current configuration
+dbus-send --system --print-reply \
+  --dest=io.github.thealexdev23.power_daemon \
+  /io/github/thealexdev23/power_daemon/control \
+  io.github.thealexdev23.power_daemon.control.get_config
+
+# Get system information
+dbus-send --system --print-reply \
+  --dest=io.github.thealexdev23.power_daemon \
+  /io/github/thealexdev23/power_daemon/system_info \
+  io.github.thealexdev23.power_daemon.system_info.get_cpu_info
+```
+
+### Rust Integration
+
+Power Options provides Rust client libraries:
+
+```rust
+use power_daemon::communication::client::{ControlClient, SystemInfoClient};
+
+// Control interface
+let control = ControlClient::new().await?;
+let config = control.get_config().await?;
+control.set_profile_override("Performance".to_string()).await?;
+
+// System info interface
+let sysinfo = SystemInfoClient::new().await?;
+let cpu_info = sysinfo.get_cpu_info().await?;
+```
+
+### Python Integration
+
+Using `dbus-python`:
+
+```python
+import dbus
+import json
+
+bus = dbus.SystemBus()
+proxy = bus.get_object(
+    'io.github.thealexdev23.power_daemon',
+    '/io/github/thealexdev23/power_daemon/control'
+)
+interface = dbus.Interface(
+    proxy,
+    'io.github.thealexdev23.power_daemon.control'
+)
+
+# Get configuration
+config_json = interface.get_config()
+config = json.loads(config_json)
+
+# Set profile override
+interface.set_profile_override('Performance')
+```
+
+## Response Format
+
+All D-Bus methods return data as JSON-encoded strings. Parse the JSON to access structured data:
+
+```json
+// Example config response
+{
+  "ac_profile": "Performance",
+  "bat_profile": "Powersave",
+  "profile_override": null,
+  "profiles": ["Performance", "Balanced", "Powersave"]
+}
+```
+
+## Authentication
+
+D-Bus operations require appropriate PolicyKit permissions. The daemon runs as a system service with root privileges.
+
+CLI operations automatically handle authentication through PolicyKit when needed.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Control Interface" icon="sliders" href="/api/control-interface">
+    Manage profiles and configuration
+  </Card>
+  <Card title="System Info Interface" icon="microchip" href="/api/system-info-interface">
+    Query hardware information
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/api/cli-reference">
+    Command-line tool documentation
+  </Card>
+  <Card title="Configuration" icon="file-code" href="/api/config-schema">
+    TOML configuration schema
+  </Card>
+</CardGroup>

@@ -1,0 +1,401 @@
+---
+title: Frontend Options
+description: Choose the right frontend for your Power Options installation
+---
+
+## Overview
+
+Power Options provides multiple frontend interfaces that all communicate with the same underlying daemon. You can install multiple frontends and use them interchangeably or simultaneously.
+
+<Info>
+All frontends communicate with `power-daemon-mgr` via D-Bus, so they provide access to the same functionality and settings.
+</Info>
+
+## Available Frontends
+
+<CardGroup cols={3}>
+  <Card title="GTK Frontend" icon="window-maximize">
+    Native, lightweight, simple interface
+  </Card>
+  <Card title="WebView Frontend" icon="browser">
+    Advanced features, rich interface
+  </Card>
+  <Card title="System Tray" icon="bell">
+    Quick access from system tray
+  </Card>
+</CardGroup>
+
+## GTK Frontend
+
+### Description
+
+From the README:
+
+> Simple, lightweight and native with a simple interface. Recommended for most users.
+
+The GTK frontend is built with GTK4 and libadwaita, providing:
+- Native look and feel that matches your desktop theme
+- Low memory footprint
+- Fast startup time
+- Simple, focused interface
+- All essential power management features
+
+### When to Use GTK
+
+<Check>
+  **Best for:**
+  - Users who want a simple, straightforward interface
+  - Lightweight desktop environments
+  - Systems with limited resources
+  - Users who prefer native GTK applications
+  - Quick profile switching without advanced tuning
+</Check>
+
+### Installation
+
+<Tabs>
+  <Tab title="DistroPack (Recommended)">
+    Visit the DistroPack page for your distribution:
+    
+    ```bash
+    # Visit in browser:
+    https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-gtk
+    ```
+    
+    Follow the instructions for your specific distribution (Debian/Ubuntu, Fedora/RHEL, or Arch Linux).
+  </Tab>
+  
+  <Tab title="Arch Linux (AUR)">
+    ```bash
+    # Stable version
+    yay -S power-options-gtk
+    
+    # Development version
+    yay -S power-options-gtk-git
+    ```
+  </Tab>
+  
+  <Tab title="From Source">
+    Requires: `libgtk4-dev`, `libadwaita-1-dev`
+    
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    
+    # Run as local user, will require sudo password
+    ./install-gtk.sh
+    
+    # If installing for the first time
+    ./setup.sh
+    
+    # If updating
+    ./update.sh
+    ```
+  </Tab>
+</Tabs>
+
+### Dependencies
+
+**Runtime:**
+- GTK4
+- libadwaita
+- yad (for dialogs)
+
+**Build:**
+- `libgtk4-dev`
+- `libadwaita-1-dev`
+
+## WebView Frontend
+
+### Description
+
+From the README:
+
+> More advanced options and greater control. Not as lightweight. Recommended for advanced users and users who are looking to use power-options in tandem with another power management solution.
+
+The WebView frontend uses WebKit2GTK and Dioxus to provide:
+- Rich, interactive interface with advanced controls
+- Per-core CPU management
+- Detailed hardware information
+- Resolution and refresh rate control (X11 only)
+- Advanced filtering and search
+- More granular control over all settings
+
+### When to Use WebView
+
+<Check>
+  **Best for:**
+  - Advanced users who need fine-grained control
+  - Per-core CPU tuning
+  - Screen resolution/refresh rate management
+  - Detailed hardware inspection
+  - Users comfortable with more complex interfaces
+  - Systems with sufficient resources (RAM, CPU)
+</Check>
+
+<Warning>
+The WebView frontend is **not available on DistroPack** and must be installed from AUR (Arch Linux) or built from source.
+</Warning>
+
+### Installation
+
+<Tabs>
+  <Tab title="Arch Linux (AUR)">
+    ```bash
+    # Stable version
+    yay -S power-options-webview
+    
+    # Development version
+    yay -S power-options-webview-git
+    ```
+  </Tab>
+  
+  <Tab title="From Source">
+    Requires: `libsoup-3.0-dev`, `libwebkit2gtk-4.1-dev`, `libxdo-dev`, `dioxus-cli`
+    
+    ```bash
+    # Install dioxus-cli
+    cargo install dioxus-cli
+    
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    
+    # Run as local user, will require sudo password
+    ./install-webview.sh
+    
+    # If installing for the first time
+    ./setup.sh
+    
+    # If updating
+    ./update.sh
+    ```
+  </Tab>
+</Tabs>
+
+### Dependencies
+
+**Runtime:**
+- webkit2gtk
+- libsoup-3.0
+- xdotool (for X11 features)
+
+**Build:**
+- `libsoup-3.0-dev`
+- `libwebkit2gtk-4.1-dev`
+- `libxdo-dev`
+- `dioxus-cli`
+
+### Limitations
+
+<Note>
+Some WebView features are platform-specific:
+- Resolution and refresh rate control only works on **X11** (Wayland not supported)
+- Other power management features work on both X11 and Wayland
+</Note>
+
+## System Tray Applet
+
+### Description
+
+The system tray applet provides:
+- Quick profile switching from the system tray
+- Visual indicator of active profile
+- Minimal interface for common operations
+- Launch full frontend when needed
+
+### When to Use Tray
+
+<Check>
+  **Best for:**
+  - Quick profile switching without opening full UI
+  - Monitoring active profile at a glance
+  - Desktop environments with system tray support
+  - Complementing GTK or WebView frontend
+  - Users who want persistent access to profile controls
+</Check>
+
+### Installation
+
+<Tabs>
+  <Tab title="DistroPack (Recommended)">
+    Visit the DistroPack page for your distribution:
+    
+    ```bash
+    # Visit in browser:
+    https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-tray
+    ```
+  </Tab>
+  
+  <Tab title="Arch Linux (AUR)">
+    ```bash
+    # Stable version
+    yay -S power-options-tray
+    
+    # Development version
+    yay -S power-options-tray-git
+    ```
+  </Tab>
+  
+  <Tab title="From Source">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    
+    # Run as local user, will require sudo password
+    ./install-tray.sh
+    
+    # If installing for the first time
+    ./setup.sh
+    
+    # If updating
+    ./update.sh
+    ```
+  </Tab>
+</Tabs>
+
+## Daemon Only (Headless)
+
+### Description
+
+You can install just the daemon without any graphical frontend and manage profiles through:
+- Configuration files (TOML)
+- Command-line interface (`power-daemon-mgr`)
+- Scripts and automation
+
+### When to Use Daemon Only
+
+<Check>
+  **Best for:**
+  - Servers and headless systems
+  - Embedded systems
+  - Users who prefer manual configuration
+  - Integration with custom scripts
+  - Minimal installations
+</Check>
+
+### Installation
+
+<Tabs>
+  <Tab title="DistroPack (Recommended)">
+    Visit the DistroPack page for your distribution:
+    
+    ```bash
+    # Visit in browser:
+    https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-daemon
+    ```
+  </Tab>
+  
+  <Tab title="Arch Linux (AUR)">
+    ```bash
+    # Stable version
+    yay -S power-options-daemon
+    
+    # Development version
+    yay -S power-options-daemon-git
+    ```
+  </Tab>
+  
+  <Tab title="From Source">
+    ```bash
+    git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+    cd power-options/scripts
+    chmod +x *.sh
+    
+    # Run as local user, will require sudo password
+    ./install-daemon.sh
+    
+    # If installing for the first time
+    ./setup.sh
+    
+    # If updating
+    ./update.sh
+    ```
+  </Tab>
+</Tabs>
+
+### CLI Management
+
+Manage profiles using the CLI:
+
+```bash
+# List available profiles
+power-daemon-mgr list-profiles
+
+# Set temporary profile override
+power-daemon-mgr set-profile-override "Performance++"
+
+# Reset profile override
+power-daemon-mgr reset-profile-override
+
+# Refresh all settings
+power-daemon-mgr refresh-full
+
+# Refresh specific subsystems
+power-daemon-mgr refresh-usb
+power-daemon-mgr refresh-pci
+
+# Print system information
+power-daemon-mgr print-system-info
+```
+
+## Installation Comparison
+
+| Feature | GTK | WebView | Tray | Daemon Only |
+|---------|-----|---------|------|-------------|
+| **DistroPack Support** | ✅ Yes | ❌ No | ✅ Yes | ✅ Yes |
+| **Memory Footprint** | Low | Medium | Minimal | Minimal |
+| **Startup Time** | Fast | Moderate | Fast | N/A |
+| **Per-Core CPU Control** | Limited | ✅ Full | ❌ No | ✅ CLI/Config |
+| **Resolution Control** | ❌ No | ✅ Yes (X11) | ❌ No | ✅ CLI/Config |
+| **Profile Switching** | ✅ Yes | ✅ Yes | ✅ Yes | ✅ CLI |
+| **Configuration Editing** | Basic | Advanced | ❌ No | ✅ Manual |
+| **Best For** | Most users | Power users | Quick access | Headless |
+
+## Combining Frontends
+
+<Tip>
+You can install multiple frontends simultaneously. For example:
+- Install **GTK** for regular use
+- Install **Tray** for quick profile switching
+- Use **CLI** for scripting and automation
+
+All frontends communicate with the same daemon, so changes in one are reflected in all others.
+</Tip>
+
+## Making Your Choice
+
+<Steps>
+  <Step title="Assess Your Needs">
+    - Need simple profile switching? → **GTK or Tray**
+    - Need per-core CPU tuning? → **WebView or CLI**
+    - Running headless? → **Daemon Only**
+  </Step>
+  
+  <Step title="Consider Resources">
+    - Limited RAM/CPU? → **GTK or Tray**
+    - Plenty of resources? → **WebView**
+  </Step>
+  
+  <Step title="Check Platform">
+    - Need resolution control? → **WebView (X11 only)**
+    - Any Linux? → **GTK or Tray**
+  </Step>
+  
+  <Step title="Install">
+    Choose your installation method (DistroPack, AUR, or source)
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Installation Guide" icon="download" href="/quickstart">
+    Detailed installation instructions
+  </Card>
+  <Card title="Daemon Architecture" icon="diagram-project" href="/core-concepts/daemon-architecture">
+    Understand how frontends communicate with the daemon
+  </Card>
+</CardGroup>

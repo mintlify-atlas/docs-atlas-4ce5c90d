@@ -1,0 +1,303 @@
+---
+title: Intel RAPL Power Limits
+description: Configure Intel Running Average Power Limit (RAPL) constraints
+---
+
+The `IntelRaplSettings` struct provides access to Intel's RAPL (Running Average Power Limit) interface, allowing you to set power consumption limits for different processor domains.
+
+## What is RAPL?
+
+RAPL (Running Average Power Limit) is an Intel technology that allows fine-grained power control over different processor domains:
+
+- **Package** - The entire CPU package (all cores + uncore)
+- **Core** - CPU cores only (excludes integrated graphics and other components)
+- **Uncore** - Components outside the cores (memory controller, L3 cache, etc.)
+
+<Info>
+RAPL limits are specified in **watts** and control the average power consumption over a time window.
+</Info>
+
+## RAPL Interface Types
+
+RAPL interfaces are available through `/sys/class/powercap/intel-rapl*/`. Power Options recognizes three interface types:
+
+### Package
+
+Controls power for the entire CPU package:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 15
+short_term_limit = 25
+peak_power_limit = 30
+```
+
+### Core
+
+Controls power for CPU cores only:
+
+```toml
+[rapl_settings.core]
+long_term_limit = 10
+short_term_limit = 15
+```
+
+### Uncore
+
+Controls power for uncore components:
+
+```toml
+[rapl_settings.uncore]
+long_term_limit = 5
+short_term_limit = 8
+```
+
+<Note>
+Not all interfaces support all three constraint types. The availability depends on your CPU model and generation.
+</Note>
+
+## RAPL Constraints
+
+Each RAPL interface can have up to three power constraints:
+
+### Long Term Limit
+
+The sustained power limit over a longer time window:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 15  # Watts
+```
+
+This is typically the TDP (Thermal Design Power) or lower.
+
+### Short Term Limit
+
+Allows brief bursts of higher power consumption:
+
+```toml
+[rapl_settings.package]
+short_term_limit = 25  # Watts
+```
+
+Used for turbo boost scenarios, typically higher than long-term limit.
+
+### Peak Power Limit
+
+Maximum instantaneous power (not all CPUs support this):
+
+```toml
+[rapl_settings.package]
+peak_power_limit = 30  # Watts
+```
+
+<Info>
+Peak power constraints may not have an associated time window since they act as instantaneous limits.
+</Info>
+
+## Complete Examples
+
+### Aggressive Power Saving (Low TDP)
+
+```toml
+[rapl_settings.package]
+long_term_limit = 10
+short_term_limit = 15
+
+[rapl_settings.core]
+long_term_limit = 8
+short_term_limit = 12
+```
+
+Limits CPU power consumption to extend battery life significantly.
+
+### Balanced
+
+```toml
+[rapl_settings.package]
+long_term_limit = 15
+short_term_limit = 25
+
+[rapl_settings.core]
+long_term_limit = 12
+short_term_limit = 20
+```
+
+Moderate power limits for good balance between performance and efficiency.
+
+### Performance (Higher Limits)
+
+```toml
+[rapl_settings.package]
+long_term_limit = 28
+short_term_limit = 35
+peak_power_limit = 40
+
+[rapl_settings.core]
+long_term_limit = 25
+short_term_limit = 32
+```
+
+Higher power limits allow better performance and sustained turbo boost.
+
+### Package Only Configuration
+
+```toml
+[rapl_settings.package]
+long_term_limit = 12
+short_term_limit = 18
+```
+
+Controls overall package power without setting specific core/uncore limits.
+
+## How RAPL Works
+
+RAPL interfaces are exposed through sysfs at `/sys/class/powercap/intel-rapl:*`:
+
+1. Power Options iterates through RAPL interfaces
+2. Reads the `name` file to identify interface type (package-0, core, uncore)
+3. Iterates through constraints (`constraint_0_name`, `constraint_1_name`, etc.)
+4. Sets power limits via `constraint_*_power_limit_uw` (microwatts)
+
+<Note>
+Power limits are specified in **watts** in the configuration but converted to **microwatts** when writing to sysfs (multiplied by 1,000,000).
+</Note>
+
+## Finding Your Current RAPL Settings
+
+Check current RAPL interfaces:
+
+```bash
+ls /sys/class/powercap/
+```
+
+Examine a specific interface:
+
+```bash
+cd /sys/class/powercap/intel-rapl:0
+cat name  # Shows interface type
+cat constraint_0_name  # E.g., "long_term"
+cat constraint_0_power_limit_uw  # Current limit in microwatts
+cat constraint_0_time_window_us  # Time window in microseconds
+```
+
+Calculate watts from microwatts:
+```bash
+echo "$(cat constraint_0_power_limit_uw) / 1000000" | bc
+```
+
+## Use Cases
+
+### Extending Battery Life
+
+Lower RAPL limits reduce power consumption:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 8
+short_term_limit = 12
+```
+
+Useful for light workloads where maximum performance isn't needed.
+
+### Preventing Thermal Throttling
+
+Set conservative limits to keep temperatures in check:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 20
+short_term_limit = 25
+```
+
+Prevents CPU from hitting thermal limits and throttling.
+
+### Fanless/Silent Operation
+
+Extremely low limits for silent computing:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 6
+short_term_limit = 8
+```
+
+Suitable for passive cooling scenarios.
+
+### Workstation Performance
+
+Higher limits for sustained heavy workloads:
+
+```toml
+[rapl_settings.package]
+long_term_limit = 45
+short_term_limit = 65
+```
+
+Allows CPU to maintain higher frequencies under load.
+
+## Troubleshooting
+
+### Settings Not Applied
+
+1. Check if RAPL is available:
+   ```bash
+   ls /sys/class/powercap/ | grep intel-rapl
+   ```
+
+2. Verify you have a supported Intel CPU:
+   ```bash
+   cat /proc/cpuinfo | grep "model name"
+   ```
+
+3. Check daemon logs:
+   ```bash
+   journalctl -u power-options-daemon -n 50
+   ```
+
+### CPU Not Respecting Limits
+
+1. Verify limits are actually set:
+   ```bash
+   cat /sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw
+   ```
+
+2. Check if other tools are overriding limits (TLP, thermald, etc.)
+
+3. Ensure limits are reasonable (not below minimum operating power)
+
+### Finding Appropriate Limit Values
+
+1. Check CPU TDP rating:
+   ```bash
+   # Install cpupower
+   sudo cpupower info
+   ```
+
+2. Monitor current power consumption:
+   ```bash
+   # Install powertop
+   sudo powertop
+   ```
+
+3. Start with TDP value for long-term limit, 1.5-2x TDP for short-term
+
+## Limitations
+
+<Info>
+**Intel CPUs Only**: RAPL is an Intel technology and is not available on AMD processors.
+
+AMD has similar technologies (RAPL-like interfaces) but they are not currently supported by Power Options.
+</Info>
+
+<Note>
+Some laptop manufacturers may lock RAPL limits in firmware. In such cases, you may not be able to change the values or they may be reset by firmware.
+</Note>
+
+## Implementation Details
+
+RAPL settings are located at:
+- profile.rs:996-1059 - IntelRaplSettings and IntelRaplInterfaceSettings structs
+- rapl.rs:1-107 - RAPL interface detection and constraint management
+
+Constraints are identified by name (long_term, short_term, peak_power) rather than index to ensure correct mapping.

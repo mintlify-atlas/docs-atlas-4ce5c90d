@@ -1,0 +1,558 @@
+---
+title: Troubleshooting
+description: Solutions to common issues and debugging tips for Power Options
+---
+
+## Common Issues
+
+### Daemon Won't Start
+
+#### Check Service Status
+
+```bash
+sudo systemctl status power-options
+```
+
+If the service is not running:
+
+```bash
+# Try starting it manually
+sudo systemctl start power-options
+
+# Check for errors in logs
+sudo journalctl -u power-options -n 50
+```
+
+#### Verify Root Privileges
+
+From main.rs:151-154, the daemon requires root privileges:
+
+```rust
+if !Uid::effective().is_root() {
+    error!("Root priviliges required");
+    return;
+}
+```
+
+The systemd service should handle this automatically, but if running manually:
+
+```bash
+# Wrong - will fail
+power-daemon-mgr daemon
+
+# Correct - runs with root privileges
+sudo power-daemon-mgr daemon
+```
+
+#### Check Configuration Files
+
+From main.rs:156-157, verify configuration files exist:
+
+```bash
+# Check main config
+ls -l /etc/power-options/config.toml
+
+# Check profiles directory
+ls -l /etc/power-options/profiles/
+```
+
+If missing, run setup:
+
+```bash
+sudo power-daemon-mgr setup
+```
+
+### Dependencies Not Found
+
+From README.md:192-217, Power Options requires various dependencies.
+
+#### Mandatory Dependencies
+
+From README.md:196-199:
+
+```bash
+# Verify mandatory dependencies are installed
+which lspci  # PCI device information
+which lsusb  # USB device information
+which acpi   # ACPI information
+```
+
+**If missing:**
+
+```bash
+# Debian/Ubuntu
+sudo apt install pciutils usbutils acpi
+
+# Fedora/RHEL
+sudo dnf install pciutils usbutils acpi
+
+# Arch Linux
+sudo pacman -S pciutils usbutils acpi
+```
+
+#### Optional Dependencies
+
+From README.md:201-210, optional features require specific tools:
+
+```bash
+# Check optional dependencies
+which xrandr        # Resolution/refresh rate control
+which brightnessctl # Brightness control
+which ifconfig      # Ethernet blocking
+which xset          # Screen turn off timeout
+which xautolock     # System suspend timeout
+```
+
+**Install missing optional dependencies:**
+
+```bash
+# Debian/Ubuntu
+sudo apt install x11-xserver-utils brightnessctl net-tools xautolock
+
+# Fedora/RHEL
+sudo dnf install xorg-x11-server-utils brightnessctl net-tools xautolock
+
+# Arch Linux
+sudo pacman -S xorg-xrandr brightnessctl net-tools xautolock
+```
+
+#### Frontend Dependencies
+
+From README.md:212-217:
+
+**GTK Frontend:**
+```bash
+which yad  # Dialog tool
+
+# Install if missing
+sudo apt install yad libadwaita-1-0  # Debian/Ubuntu
+sudo dnf install yad libadwaita       # Fedora/RHEL
+sudo pacman -S yad libadwaita        # Arch Linux
+```
+
+**WebView Frontend:**
+```bash
+# Check webkit2gtk
+ldconfig -p | grep webkit2gtk
+
+# Install if missing
+sudo apt install libwebkit2gtk-4.1-0        # Debian/Ubuntu
+sudo dnf install webkit2gtk4.1              # Fedora/RHEL
+sudo pacman -S webkit2gtk                   # Arch Linux
+```
+
+### Profile Changes Not Applying
+
+From main.rs:56-58, use refresh commands to force updates:
+
+#### Full System Refresh
+
+From main.rs:135 and main.rs:173-181:
+
+```bash
+# Refresh all settings
+power-daemon-mgr refresh-full
+```
+
+This forces a complete reload and reapplication of the current profile.
+
+#### Partial Refresh Commands
+
+From main.rs:57-58 and main.rs:136-140:
+
+```bash
+# Refresh only USB devices
+power-daemon-mgr refresh-usb
+
+# Refresh only PCI devices and ASPM settings
+power-daemon-mgr refresh-pci
+```
+
+Use partial refreshes when:
+- You've plugged in a new USB device
+- You've hot-plugged a PCI device
+- USB power management isn't working
+- PCI power management changes aren't taking effect
+
+<Note>
+  From main.rs:137-140, the `refresh-pci` command automatically refreshes both PCI and ASPM settings.
+</Note>
+
+### Automatic AC/Battery Switching Not Working
+
+#### Verify ACPI Daemon
+
+From setup.sh:3 and README.md:199:
+
+```bash
+# Check if acpid is running
+sudo systemctl status acpid
+
+# If not running, start it
+sudo systemctl start acpid
+sudo systemctl enable acpid
+
+# Restart both acpid and power-options
+sudo systemctl restart acpid
+sudo systemctl restart power-options
+```
+
+#### Test ACPI Events
+
+```bash
+# Monitor ACPI events in real-time
+sudo acpi_listen
+
+# Plug/unplug AC adapter and watch for events
+# You should see output like:
+# ac_adapter ACAD 00000080 00000000
+```
+
+If no events appear, ACPI support may not be properly configured in your kernel or BIOS.
+
+### Permission Issues
+
+From main.rs:151-154, most operations require root privileges.
+
+#### Control Commands
+
+From main.rs:111-134, profile management commands communicate with the daemon:
+
+```bash
+# These work as regular user (communicate with daemon)
+power-daemon-mgr list-profiles
+power-daemon-mgr set-profile-override "Profile Name"
+power-daemon-mgr reset-profile-override
+power-daemon-mgr refresh-full
+power-daemon-mgr refresh-usb
+power-daemon-mgr refresh-pci
+```
+
+If these fail, check:
+
+```bash
+# Verify daemon is running
+sudo systemctl status power-options
+
+# Check socket permissions
+ls -l /run/power-options/
+```
+
+#### Direct File Editing
+
+Editing configuration requires root:
+
+```bash
+# Wrong - will fail
+nano /etc/power-options/config.toml
+
+# Correct
+sudo nano /etc/power-options/config.toml
+```
+
+### Hardware Compatibility Issues
+
+From README.md:233-242, Power Options has hardware-specific limitations.
+
+#### Network Configuration
+
+From README.md:233-234:
+
+<Warning>
+  Network configuration only works on Intel cards using the iwlwifi driver.
+</Warning>
+
+**Check your network driver:**
+
+```bash
+lspci -k | grep -A 3 -i network
+```
+
+Look for `Kernel driver in use: iwlwifi`
+
+If you have a different driver:
+- Network power management settings will not work
+- Remove or comment out `[network_settings]` from your profiles
+- Use other power management methods for your network card
+
+#### Display Configuration
+
+From README.md:235-236:
+
+<Warning>
+  Resolution and refresh rate control only works on X11.
+</Warning>
+
+**Check your display server:**
+
+```bash
+echo $XDG_SESSION_TYPE
+```
+
+- If output is `x11`: Full display control available
+- If output is `wayland`: Resolution/refresh rate control unavailable
+- From README.md:241-242: Available only in webview frontend
+
+#### Audio Configuration
+
+From README.md:237-238:
+
+<Warning>
+  Audio configuration only works on Intel sound cards using snd_hda_intel or snd_ac97_codec modules.
+</Warning>
+
+**Check your audio driver:**
+
+```bash
+lspci -k | grep -A 3 -i audio
+```
+
+Look for:
+- `Kernel driver in use: snd_hda_intel`
+- `Kernel modules: snd_hda_intel`
+
+From profiles_generator.rs:460-461, if you have a different audio module:
+
+```rust
+if system_info.opt_features_info.audio_module == AudioModule::Other {
+    None  // Audio timeout not set
+```
+
+The audio idle timeout settings will be ignored.
+
+#### GPU Configuration
+
+From README.md:239-240:
+
+<Warning>
+  GPU configuration only works on Intel and AMD cards using i915, amdgpu, or radeon drivers.
+</Warning>
+
+**Check your GPU driver:**
+
+```bash
+lspci -k | grep -A 3 -i vga
+```
+
+Supported drivers:
+- `Kernel driver in use: i915` (Intel integrated graphics)
+- `Kernel driver in use: amdgpu` (Modern AMD cards)
+- `Kernel driver in use: radeon` (Legacy AMD cards)
+
+Not supported:
+- NVIDIA proprietary drivers
+- nouveau (NVIDIA open source)
+- Other GPU vendors
+
+### Log File Locations
+
+From main.rs:62-91, Power Options logs through systemd:
+
+```bash
+# View all logs
+sudo journalctl -u power-options
+
+# Most recent 100 lines
+sudo journalctl -u power-options -n 100
+
+# Follow logs in real-time
+sudo journalctl -u power-options -f
+
+# Logs since last boot
+sudo journalctl -u power-options -b
+
+# Logs for specific date
+sudo journalctl -u power-options --since "2026-03-01" --until "2026-03-02"
+
+# Export logs to file
+sudo journalctl -u power-options > power-options.log
+```
+
+#### Understanding Log Output
+
+From main.rs:70-87, logs are color-coded by level:
+
+- **ERROR** (red): Critical issues preventing operation
+- **WARN** (yellow): Non-critical issues or limitations
+- **INFO** (white): Normal operational messages
+- **DEBUG** (white): Detailed operational information
+- **TRACE** (white): Very detailed debugging information
+
+#### Enable Verbose Logging
+
+From main.rs:38-46, increase log verbosity:
+
+```bash
+# Edit systemd service to add verbosity
+sudo systemctl edit power-options
+
+# Add these lines:
+[Service]
+ExecStart=
+ExecStart=/usr/bin/power-daemon-mgr daemon -vvv
+
+# Reload and restart
+sudo systemctl daemon-reload
+sudo systemctl restart power-options
+```
+
+Verbosity levels:
+- No flags: INFO and above
+- `-v`: DEBUG and above
+- `-vv`: TRACE and above
+- `-vvv`: All messages
+
+### Profile Not Found
+
+If you get a "profile not found" error:
+
+```bash
+# List available profiles
+power-daemon-mgr list-profiles
+
+# Check profile files exist
+ls -l /etc/power-options/profiles/
+
+# Verify profile name matches exactly (case-sensitive)
+# Wrong: power-daemon-mgr set-profile-override "balanced"
+# Correct: power-daemon-mgr set-profile-override "Balanced"
+```
+
+### Settings Reverting After Reboot
+
+#### Check Profile Override
+
+From README.md:32-34, temporary overrides don't survive reboots:
+
+```bash
+# After reboot, check current profile
+power-daemon-mgr list-profiles
+
+# Set persistent override through GUI frontends instead
+# Or configure default AC/Battery profiles
+```
+
+#### Verify Service is Enabled
+
+```bash
+# Check if service starts on boot
+sudo systemctl is-enabled power-options
+
+# If not enabled:
+sudo systemctl enable power-options
+```
+
+### GUI Frontend Issues
+
+#### GTK Frontend Won't Launch
+
+```bash
+# Check if installed
+which power-options-gtk
+
+# Check dependencies
+which yad
+ldconfig -p | grep libadwaita
+
+# Try launching from terminal to see errors
+power-options-gtk
+```
+
+#### WebView Frontend Won't Launch
+
+```bash
+# Check if installed
+which power-options-webview
+
+# Check webkit2gtk
+ldconfig -p | grep webkit2gtk
+
+# Try launching from terminal
+power-options-webview
+```
+
+## System Information Debugging
+
+From main.rs:59 and main.rs:141-143, print detailed system information:
+
+```bash
+power-daemon-mgr print-system-info
+```
+
+This displays:
+- CPU information and supported features
+- GPU information and capabilities
+- PCI device list
+- USB device list
+- ASPM support status
+- Available platform profiles
+- Audio module information
+- Network device information
+
+Use this output when:
+- Reporting bugs
+- Determining hardware compatibility
+- Understanding which features are available
+- Debugging profile generation issues
+
+## Getting Help
+
+From README.md:6-11:
+
+### Discord Community
+
+Join the Discord server for:
+- Real-time support
+- Testing experimental features
+- Community discussions
+
+[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/KyZt97MvdU)
+
+### GitHub Issues
+
+From README.md:246-249:
+
+**When opening an issue, include:**
+
+1. Output of `power-daemon-mgr print-system-info`
+2. Relevant logs from `sudo journalctl -u power-options -n 200`
+3. Your distribution and version
+4. Steps to reproduce the issue
+5. Expected vs actual behavior
+
+Open issues at: https://github.com/TheAlexDev23/power-options/issues
+
+### Testing Experimental Features
+
+From README.md:257-260, help test the dev branch:
+
+```bash
+git clone https://github.com/TheAlexDev23/power-options/
+cd power-options
+git checkout dev
+
+# Build and test
+cd scripts
+./install-gtk.sh  # or your preferred frontend
+./update.sh
+```
+
+Report issues with experimental features on Discord or GitHub.
+
+## Known Limitations
+
+From README.md:233-242:
+
+1. **Network configuration** - Intel iwlwifi cards only
+2. **Display control** - X11 only (not Wayland)
+3. **Audio configuration** - Intel sound cards only (snd_hda_intel, snd_ac97_codec)
+4. **GPU configuration** - Intel/AMD only (i915, amdgpu, radeon drivers)
+5. **Resolution/refresh rate** - Webview frontend only, X11 only
+
+These are fundamental limitations based on hardware and driver support, not bugs.
+
+## Next Steps
+
+- Return to [creating custom profiles](/guides/creating-custom-profiles)
+- Learn about [profile switching](/guides/profile-switching)
+- Review [system integration](/guides/system-integration) setup

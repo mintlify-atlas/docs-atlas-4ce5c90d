@@ -1,0 +1,409 @@
+---
+title: System Integration
+description: Configure Power Options to start automatically and integrate with your system
+---
+
+## Overview
+
+Power Options integrates with your Linux system through systemd services, desktop entries, and system tray integration for seamless power management.
+
+## Systemd Service Setup
+
+From setup.sh:1, the initial setup process configures the systemd service:
+
+```bash
+sudo power-daemon-mgr setup
+```
+
+This command from main.rs:32-37 and main.rs:104:
+- Creates necessary configuration directories
+- Generates default profile files
+- Sets up the systemd service
+- Configures initial AC/Battery profiles
+
+### Manual Service Setup
+
+From setup.sh:3-5, after running setup, enable and start the service:
+
+```bash
+# Reload systemd daemon to recognize new service
+sudo systemctl daemon-reload
+
+# Enable service to start on boot
+sudo systemctl enable power-options
+
+# Start service immediately
+sudo systemctl start power-options
+
+# Or enable and start in one command
+sudo systemctl enable --now power-options
+```
+
+<Note>
+  The `--now` flag with `enable` both enables the service for boot and starts it immediately.
+</Note>
+
+## Service Management Commands
+
+### Check Service Status
+
+```bash
+sudo systemctl status power-options
+```
+
+**Expected output when running correctly:**
+```
+● power-options.service - Power Options Daemon
+     Loaded: loaded (/etc/systemd/system/power-options.service; enabled)
+     Active: active (running) since ...
+   Main PID: 1234 (power-daemon)
+```
+
+### Restart Service
+
+From update.sh:3, restart after configuration changes:
+
+```bash
+sudo systemctl restart power-options
+```
+
+**When to restart:**
+- After modifying profile files
+- After changing `/etc/power-options/config.toml`
+- After system updates
+- When troubleshooting issues
+
+### Stop Service
+
+```bash
+sudo systemctl stop power-options
+```
+
+### Disable Auto-Start
+
+```bash
+sudo systemctl disable power-options
+```
+
+<Warning>
+  Disabling the service means power management won't be active until you manually start it.
+</Warning>
+
+## ACPI Integration
+
+From setup.sh:3 and update.sh:1, Power Options requires ACPI for power event detection:
+
+```bash
+# Restart ACPI daemon to detect power state changes
+sudo systemctl restart acpid
+```
+
+The acpid service enables:
+- AC adapter plug/unplug detection
+- Automatic profile switching between AC and Battery
+- Power button event handling
+- Lid close/open events
+
+### Verify ACPI is Running
+
+```bash
+sudo systemctl status acpid
+```
+
+From README.md:199, acpi is a mandatory dependency.
+
+<Note>
+  If acpid is not installed or running, automatic AC/Battery switching will not work.
+</Note>
+
+## Desktop Entry Installation
+
+Desktop entries allow you to launch Power Options GUI frontends from your application menu.
+
+### GTK Frontend Desktop Entry
+
+From README.md:149-162, after installing the GTK frontend:
+
+```bash
+cd power-options/scripts
+chmod +x *.sh
+./install-gtk.sh
+./setup.sh
+```
+
+This creates a desktop entry for the GTK application in your system's application menu.
+
+### WebView Frontend Desktop Entry
+
+From README.md:126-142, for the WebView frontend:
+
+```bash
+# Requires dioxus-cli
+cargo install dioxus-cli
+
+cd power-options/scripts
+chmod +x *.sh
+./install-webview.sh
+./setup.sh
+```
+
+### Manual Desktop Entry Verification
+
+Desktop entries are typically installed to:
+```
+/usr/share/applications/power-options-*.desktop
+```
+
+You can verify installation:
+```bash
+ls /usr/share/applications/power-options*
+```
+
+## System Tray Integration
+
+From README.md:102-103 and README.md:164-176, the system tray provides quick access to Power Options.
+
+### Installing System Tray
+
+**Via DistroPack (Recommended):**
+
+Visit: https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-tray
+
+**Via AUR (Arch Linux):**
+```bash
+yay -S power-options-tray  # Stable
+yay -S power-options-tray-git  # Bleeding edge
+```
+
+**From Source:**
+```bash
+git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+cd power-options/scripts
+chmod +x *.sh
+./install-tray.sh
+./setup.sh
+```
+
+### Auto-Start System Tray
+
+The tray icon should auto-start with your desktop environment. If it doesn't:
+
+**For GNOME/GTK desktops:**
+```bash
+mkdir -p ~/.config/autostart
+cp /usr/share/applications/power-options-tray.desktop ~/.config/autostart/
+```
+
+**For other desktop environments:**
+Add `power-options-tray` to your desktop environment's autostart configuration.
+
+### System Tray Features
+
+- Quick profile switching
+- Current profile indicator
+- AC/Battery status display
+- Access to GUI frontends
+- Service status monitoring
+
+## Power Event Handling
+
+From main.rs:147-171, the daemon handles power events automatically:
+
+### Daemon Process
+
+From main.rs:147-171, the daemon:
+1. Runs with root privileges (required for hardware control)
+2. Loads configuration from `/etc/power-options/config.toml`
+3. Loads profiles from `/etc/power-options/profiles/`
+4. Applies the appropriate profile based on power state
+5. Listens for ACPI events
+6. Responds to profile switching requests
+
+### Event Processing Flow
+
+```
+ACPI Event → acpid → Power Options Daemon → Profile Application → Hardware Changes
+```
+
+**Events handled:**
+- AC adapter connect/disconnect
+- Profile override requests (from CLI or GUI)
+- Refresh requests for hardware changes
+- Configuration reload requests
+
+## Configuration Files
+
+From main.rs:93-94, Power Options uses these configuration locations:
+
+### Main Configuration
+```
+/etc/power-options/config.toml
+```
+
+Contains:
+- Default AC profile
+- Default Battery profile
+- Current profile override (if any)
+- Global settings
+
+### Profile Directory
+```
+/etc/power-options/profiles/
+```
+
+Contains:
+- All profile TOML files
+- Default generated profiles
+- User-created custom profiles
+
+### Editing Configuration
+
+```bash
+# Edit main config
+sudo nano /etc/power-options/config.toml
+
+# After editing, restart daemon
+sudo systemctl restart power-options
+```
+
+<Warning>
+  From README.md:229-231, do not run `./uninstall.sh`, `./setup.sh`, or `power-daemon-mgr setup` if you want to keep your existing profiles when updating.
+</Warning>
+
+## Updating Power Options
+
+From update.sh and README.md:219-231:
+
+### Via Package Manager
+
+**DistroPack (Debian/Ubuntu):**
+```bash
+sudo apt update && sudo apt upgrade
+```
+
+**DistroPack (Fedora/RHEL):**
+```bash
+sudo dnf update
+```
+
+**DistroPack (Arch):**
+```bash
+sudo pacman -Syu
+```
+
+**AUR (Arch):**
+```bash
+yay -Syu
+```
+
+### From Source
+
+```bash
+cd power-options
+git pull
+cd scripts
+
+# Re-run install script for your frontend
+./install-gtk.sh  # or install-webview.sh, install-tray.sh, install-daemon.sh
+
+# Run update script
+./update.sh
+```
+
+From update.sh, the update script:
+1. Restarts acpid
+2. Reloads systemd daemon
+3. Restarts power-options service
+
+<Note>
+  Use `./update.sh` instead of `./setup.sh` to preserve your existing profiles and configuration.
+</Note>
+
+## Multi-User Considerations
+
+From main.rs:151-154, the Power Options daemon runs as root:
+
+```rust
+if !Uid::effective().is_root() {
+    error!("Root priviliges required");
+    return;
+}
+```
+
+This means:
+- Only one daemon instance runs system-wide
+- All users share the same profiles
+- Profile changes affect all users
+- GUI frontends can be run by any user but require root access for changes
+
+### Per-User GUI Access
+
+Each user can:
+- Run the GUI frontends
+- View current profile and settings
+- Switch profiles (with sudo/polkit authentication)
+- Access system tray icon
+
+## Boot Integration
+
+From setup.sh:5, enabling the service ensures Power Options starts early in the boot process:
+
+```bash
+sudo systemctl enable --now power-options
+```
+
+**Boot sequence:**
+1. System boots
+2. systemd starts enabled services
+3. power-options service launches daemon
+4. Daemon loads configuration
+5. Daemon applies appropriate profile (AC or Battery)
+6. Desktop environment starts
+7. System tray icon appears (if installed)
+
+## Logging and Monitoring
+
+View daemon logs:
+
+```bash
+# View recent logs
+sudo journalctl -u power-options
+
+# Follow logs in real-time
+sudo journalctl -u power-options -f
+
+# View logs since last boot
+sudo journalctl -u power-options -b
+
+# View logs with timestamps
+sudo journalctl -u power-options -o short-precise
+```
+
+From main.rs:62-91, log levels are color-coded:
+- Red: Error messages
+- Yellow: Warning messages
+- White: Info, Debug, and Trace messages
+
+## Uninstalling
+
+If you need to remove Power Options:
+
+```bash
+# Stop and disable service
+sudo systemctl stop power-options
+sudo systemctl disable power-options
+
+# Run uninstall script
+cd power-options/scripts
+./uninstall.sh
+```
+
+<Warning>
+  From README.md:229-231, running uninstall or setup scripts will remove your custom profiles. Back them up first if you want to keep them.
+</Warning>
+
+## Next Steps
+
+- Create [custom profiles](/guides/creating-custom-profiles) for your needs
+- Learn about [profile switching](/guides/profile-switching) options
+- Check [troubleshooting](/guides/troubleshooting) if you encounter issues

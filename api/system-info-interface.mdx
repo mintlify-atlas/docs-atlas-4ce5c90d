@@ -1,0 +1,371 @@
+---
+title: System Info Interface
+description: D-Bus interface for querying hardware and system information
+---
+
+The System Info Interface provides methods to query detailed hardware and system information.
+
+## D-Bus Details
+
+- **Service**: `io.github.thealexdev23.power_daemon`
+- **Interface**: `io.github.thealexdev23.power_daemon.system_info`
+- **Path**: `/io/github/thealexdev23/power_daemon/system_info`
+
+## Rust Client Usage
+
+```rust
+use power_daemon::communication::client::SystemInfoClient;
+
+let client = SystemInfoClient::new().await?;
+```
+
+## Methods
+
+All methods return JSON-encoded structs containing hardware information.
+
+### get_system_info
+
+Retrieve comprehensive system information.
+
+```rust
+pub async fn get_system_info(&self) -> zbus::Result<SystemInfo>
+```
+
+<ResponseField name="SystemInfo" type="object">
+  Complete system information including all hardware components
+</ResponseField>
+
+**D-Bus Method**: `get_system_info() -> String`
+
+Returns JSON-encoded `SystemInfo` struct with information about all system components.
+
+**Example**:
+
+```rust
+let info = client.get_system_info().await?;
+println!("System info: {:#?}", info);
+```
+
+```bash
+# Via CLI
+power-daemon-mgr print-system-info
+```
+
+### get_cpu_info
+
+Get CPU-specific information.
+
+```rust
+pub async fn get_cpu_info(&self) -> zbus::Result<CPUInfo>
+```
+
+<ResponseField name="CPUInfo" type="object">
+  CPU information including:
+  - Processor model and vendor
+  - Number of cores and threads
+  - Available governors and frequencies
+  - Supported power management features
+  - Current scaling driver (intel_pstate, amd_pstate, etc.)
+</ResponseField>
+
+**D-Bus Method**: `get_cpu_info() -> String`
+
+**Example**:
+
+```rust
+let cpu = client.get_cpu_info().await?;
+println!("CPU: {:#?}", cpu);
+```
+
+**Example Response**:
+
+```json
+{
+  "model": "Intel Core i7-1165G7",
+  "vendor": "GenuineIntel",
+  "cores": 4,
+  "threads": 8,
+  "scaling_driver": "intel_pstate",
+  "available_governors": ["powersave", "performance"],
+  "min_freq_khz": 400000,
+  "max_freq_khz": 4700000
+}
+```
+
+### get_pci_info
+
+Get PCI device information.
+
+```rust
+pub async fn get_pci_info(&self) -> zbus::Result<PCIInfo>
+```
+
+<ResponseField name="PCIInfo" type="object">
+  Information about PCI devices:
+  - Device IDs and names
+  - Current power states
+  - Power management capabilities
+  - ASPM (Active State Power Management) support
+</ResponseField>
+
+**D-Bus Method**: `get_pci_info() -> String`
+
+**Example**:
+
+```rust
+let pci = client.get_pci_info().await?;
+println!("PCI devices: {:#?}", pci);
+```
+
+### get_usb_info
+
+Get USB device information.
+
+```rust
+pub async fn get_usb_info(&self) -> zbus::Result<USBInfo>
+```
+
+<ResponseField name="USBInfo" type="object">
+  Information about USB devices:
+  - Device IDs and names
+  - Current autosuspend settings
+  - Power management capabilities
+  - USB version and speed
+</ResponseField>
+
+**D-Bus Method**: `get_usb_info() -> String`
+
+**Example**:
+
+```rust
+let usb = client.get_usb_info().await?;
+for device in usb.devices {
+    println!("USB device: {}", device.name);
+}
+```
+
+### get_sata_info
+
+Get SATA device and link power management information.
+
+```rust
+pub async fn get_sata_info(&self) -> zbus::Result<SATAInfo>
+```
+
+<ResponseField name="SATAInfo" type="object">
+  Information about SATA devices:
+  - Drive information
+  - Link power management (LPM) states
+  - ALPM (Aggressive Link Power Management) support
+  - Current power policy
+</ResponseField>
+
+**D-Bus Method**: `get_sata_info() -> String`
+
+**Example**:
+
+```rust
+let sata = client.get_sata_info().await?;
+println!("SATA devices: {:#?}", sata);
+```
+
+### get_firmware_info
+
+Get firmware and BIOS information.
+
+```rust
+pub async fn get_firmware_info(&self) -> zbus::Result<FirmwareInfo>
+```
+
+<ResponseField name="FirmwareInfo" type="object">
+  Firmware information:
+  - BIOS vendor and version
+  - UEFI/Legacy boot mode
+  - Firmware date
+  - System manufacturer and model
+</ResponseField>
+
+**D-Bus Method**: `get_firmware_info() -> String`
+
+**Example**:
+
+```rust
+let firmware = client.get_firmware_info().await?;
+println!("BIOS version: {}", firmware.version);
+```
+
+### get_gpu_info
+
+Get GPU and graphics device information.
+
+```rust
+pub async fn get_gpu_info(&self) -> zbus::Result<GpuInfo>
+```
+
+<ResponseField name="GpuInfo" type="object">
+  GPU information:
+  - GPU model and vendor
+  - Available power profiles
+  - Current power state
+  - Driver information
+  - Support for dynamic power management
+</ResponseField>
+
+**D-Bus Method**: `get_gpu_info() -> String`
+
+**Example**:
+
+```rust
+let gpu = client.get_gpu_info().await?;
+println!("GPU: {:#?}", gpu);
+```
+
+**Example Response**:
+
+```json
+{
+  "devices": [
+    {
+      "vendor": "AMD",
+      "model": "Radeon RX 6800",
+      "driver": "amdgpu",
+      "power_profiles": ["auto", "low", "high", "manual"],
+      "current_profile": "auto"
+    }
+  ]
+}
+```
+
+### get_optional_features_info
+
+Get information about optional power management features.
+
+```rust
+pub async fn get_optional_features_info(&self) -> zbus::Result<OptionalFeaturesInfo>
+```
+
+<ResponseField name="OptionalFeaturesInfo" type="object">
+  Information about optional features:
+  - Intel RAPL (Running Average Power Limit) support
+  - CPU frequency scaling support
+  - Hardware P-states (HWP) support
+  - PCIe ASPM support
+  - USB autosuspend support
+  - Other platform-specific features
+</ResponseField>
+
+**D-Bus Method**: `get_optional_features_info() -> String`
+
+**Example**:
+
+```rust
+let features = client.get_optional_features_info().await?;
+if features.rapl_supported {
+    println!("Intel RAPL is supported");
+}
+```
+
+**Example Response**:
+
+```json
+{
+  "rapl_supported": true,
+  "cpu_freq_scaling": true,
+  "hwp_supported": true,
+  "aspm_supported": true,
+  "usb_autosuspend": true
+}
+```
+
+## Usage Examples
+
+### Check CPU Governor Support
+
+```rust
+let cpu = client.get_cpu_info().await?;
+if cpu.available_governors.contains(&"schedutil".to_string()) {
+    println!("schedutil governor is available");
+}
+```
+
+### List All USB Devices
+
+```rust
+let usb_info = client.get_usb_info().await?;
+for device in usb_info.devices {
+    println!("Device: {} ({})", device.name, device.id);
+    println!("  Autosuspend: {}", device.autosuspend_enabled);
+}
+```
+
+### Check GPU Power Profile Support
+
+```rust
+let gpu_info = client.get_gpu_info().await?;
+for gpu in gpu_info.devices {
+    println!("GPU: {}", gpu.model);
+    println!("  Available profiles: {:?}", gpu.power_profiles);
+    println!("  Current profile: {}", gpu.current_profile);
+}
+```
+
+## D-Bus Command Line Access
+
+Query system information via `dbus-send`:
+
+```bash
+# Get CPU info
+dbus-send --system --print-reply \
+  --dest=io.github.thealexdev23.power_daemon \
+  /io/github/thealexdev23/power_daemon/system_info \
+  io.github.thealexdev23.power_daemon.system_info.get_cpu_info
+
+# Get GPU info
+dbus-send --system --print-reply \
+  --dest=io.github.thealexdev23.power_daemon \
+  /io/github/thealexdev23/power_daemon/system_info \
+  io.github.thealexdev23.power_daemon.system_info.get_gpu_info
+```
+
+## Python Example
+
+```python
+import dbus
+import json
+
+bus = dbus.SystemBus()
+proxy = bus.get_object(
+    'io.github.thealexdev23.power_daemon',
+    '/io/github/thealexdev23/power_daemon/system_info'
+)
+interface = dbus.Interface(
+    proxy,
+    'io.github.thealexdev23.power_daemon.system_info'
+)
+
+# Get CPU information
+cpu_json = interface.get_cpu_info()
+cpu = json.loads(cpu_json)
+print(f"CPU Model: {cpu['model']}")
+print(f"Cores: {cpu['cores']}")
+
+# Get USB devices
+usb_json = interface.get_usb_info()
+usb = json.loads(usb_json)
+for device in usb['devices']:
+    print(f"USB Device: {device['name']}")
+```
+
+## Notes
+
+- All methods return JSON-encoded strings when called via D-Bus
+- The Rust client automatically deserializes JSON to typed structs
+- Information is gathered at call time and reflects current system state
+- No special permissions required for read-only queries
+- Data structures may vary based on hardware capabilities
+
+## See Also
+
+- [Control Interface](/api/control-interface) - Manage profiles and settings
+- [CLI Reference](/api/cli-reference) - Command-line interface
+- [Profile Schema](/api/profile-schema) - Profile configuration format

@@ -1,0 +1,231 @@
+---
+title: Architecture
+description: Understanding the Power Options codebase architecture
+---
+
+Power Options is built as a Cargo workspace with multiple interconnected crates. This document explains the overall architecture and how components interact.
+
+## Workspace Structure
+
+The project consists of 6 main crates:
+
+```toml
+members = [
+  "crates/power-daemon",
+  "crates/frontend-webview",
+  "crates/power-daemon-mgr",
+  "crates/frontend-gtk",
+  "crates/labels",
+  "crates/power-applet",
+]
+```
+
+### Crate Responsibilities
+
+**power-daemon**
+- Core library containing all power management logic
+- Profile application system
+- System information gathering
+- D-Bus server implementation (when built with `communication` feature)
+- Configuration management
+
+**frontend-gtk**
+- Native GTK4 frontend using Relm4 and Libadwaita
+- Simple, lightweight interface for common use cases
+- D-Bus client for daemon communication
+
+**frontend-webview**
+- Advanced WebView frontend using Dioxus framework
+- More detailed controls and options
+- D-Bus client for daemon communication
+
+**power-daemon-mgr**
+- Command-line management tool
+- Profile setup, switching, and daemon control
+- Used by install scripts for initial configuration
+
+**power-applet**
+- System tray icon/applet
+- Quick access to profile switching
+- Status notifications
+
+**labels**
+- Shared UI strings and labels
+- Used by both frontends for consistent naming
+
+## power-daemon Library Structure
+
+The daemon crate is organized into several modules:
+
+```rust
+#[cfg(feature = "communication")]
+pub mod communication;
+pub mod config;
+pub mod profile;
+pub mod profiles_generator;
+pub mod sysfs;
+pub mod systeminfo;
+```
+
+### Module Overview
+
+**communication** (feature-gated)
+- D-Bus server and client implementations
+- Inter-process communication protocols
+- Only compiled when needed by server or client applications
+
+**config**
+- Configuration file parsing and management
+- TOML-based configuration structures
+- Profile selection settings (battery/AC profiles)
+
+**profile**
+- Profile data structures and application logic
+- Applies power settings to system via sysfs
+- Reduced update system for efficient partial updates
+- Settings categories: CPU, GPU, network, USB, SATA, etc.
+
+**profiles_generator**
+- Intelligent profile generation based on system analysis
+- Creates optimized default profiles
+- Different profile types: Performance, Balanced, Power Saver, etc.
+
+**sysfs**
+- Low-level sysfs interface
+- Direct hardware control via kernel interfaces
+- CPU frequency, governor, power management settings
+
+**systeminfo**
+- System capability detection
+- Hardware enumeration (CPUs, GPUs, network cards, etc.)
+- Feature availability checking
+
+## D-Bus Architecture
+
+Power Options uses D-Bus for communication between the daemon and frontends:
+
+```
+┌─────────────────┐
+│  Frontend GTK   │
+│  or WebView     │
+└────────┬────────┘
+         │ D-Bus
+         │ Client
+         ↓
+┌─────────────────┐
+│  power-daemon   │
+│  D-Bus Server   │
+└────────┬────────┘
+         │
+         ↓
+┌─────────────────┐
+│  System (sysfs) │
+│  Hardware       │
+└─────────────────┘
+```
+
+### Client-Server Model
+
+**Daemon (Server)**
+- Runs as systemd service with root privileges
+- Maintains active profile state
+- Applies settings to hardware
+- Responds to D-Bus method calls
+
+**Frontends (Clients)**
+- Run as user applications
+- Request profile changes via D-Bus
+- Query current configuration
+- No direct hardware access needed
+
+## Profile Application System
+
+The core of Power Options is the `Instance` struct that manages profiles:
+
+```rust
+pub struct Instance {
+    profiles_path: PathBuf,
+    config_path: PathBuf,
+    config: Config,
+    profiles_info: ProfilesInfo,
+    temporary_override: Option<String>,
+}
+```
+
+### Profile Selection Flow
+
+<Steps>
+  <Step title="Detect power state">
+    System determines if running on AC or battery power
+  </Step>
+
+  <Step title="Check overrides">
+    - If temporary override is set, use that profile
+    - If persistent override is set, use that profile
+    - Otherwise, use configured battery/AC profile
+  </Step>
+
+  <Step title="Apply profile">
+    Profile settings are written to appropriate sysfs paths:
+    - CPU governors and frequencies
+    - Device power management settings
+    - Peripheral configurations
+  </Step>
+</Steps>
+
+### Update Types
+
+**Full Update** (`update_full`)
+- Applies all settings from the profile
+- Called on profile switch or daemon start
+
+**Reduced Update** (`update_reduced`)
+- Updates only specific settings categories
+- More efficient for targeted changes
+- Available categories: Sleep, CPU, CPUCores, Screen, Radio, Network, ASPM, PCI, USB, SATA, Kernel, Firmware, Audio, GPU, RAPL
+
+```rust
+pub enum ReducedUpdate {
+    None,
+    Sleep,
+    CPU,
+    CPUCores,
+    SingleCPUCore(u32),
+    MultipleCPUCores(Vec<u32>),
+    Screen,
+    Radio,
+    Network,
+    ASPM,
+    PCI,
+    USB,
+    SATA,
+    Kernel,
+    Firmware,
+    Audio,
+    Gpu,
+    Rapl,
+}
+```
+
+## Configuration Management
+
+Profiles are stored as TOML files in the profiles directory. The main configuration file tracks:
+- Available profiles
+- Battery profile selection
+- AC profile selection
+- Persistent overrides
+
+This separation allows:
+- Easy manual editing of profiles
+- Version control friendly format
+- Profile sharing between users
+- Backup and restore capabilities
+
+## Extension Points
+
+When adding new features:
+
+1. **New power setting** - Add to `profile` module and `ReducedUpdate` enum
+2. **New hardware support** - Extend `systeminfo` detection and `sysfs` interfaces
+3. **New profile type** - Add to `profiles_generator` and `DefaultProfileType`
+4. **New frontend** - Implement D-Bus client using the `communication` module

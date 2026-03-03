@@ -1,0 +1,371 @@
+---
+title: Daemon Architecture
+description: Understanding Power Options' daemon architecture and D-Bus communication
+---
+
+## Overview
+
+Power Options is built on a client-server architecture with three main components:
+
+<Steps>
+  <Step title="power-daemon Library">
+    Core library containing profile management, system detection, and hardware control logic
+  </Step>
+  <Step title="power-daemon-mgr">
+    CLI tool and daemon process that manages profiles and communicates via D-Bus
+  </Step>
+  <Step title="Frontend Applications">
+    GTK or WebView interfaces that communicate with the daemon through D-Bus
+  </Step>
+</Steps>
+
+## power-daemon Library
+
+The `power-daemon` crate is the core library that provides:
+
+### Module Structure
+
+From `lib.rs:1`:
+
+```rust
+pub mod communication;  // D-Bus communication layer
+pub mod config;         // Configuration management
+pub mod profile;        // Profile definitions and application
+pub mod profiles_generator;  // Default profile generation
+pub mod sysfs;          // Low-level system interface
+pub mod systeminfo;     // Hardware detection
+```
+
+### The Instance Struct
+
+The `Instance` struct is the heart of the daemon, managing all state:
+
+```rust lib.rs:49
+pub struct Instance {
+    profiles_path: PathBuf,
+    config_path: PathBuf,
+    config: Config,
+    profiles_info: ProfilesInfo,
+    temporary_override: Option<String>,
+}
+```
+
+<Info>
+`Instance` holds the active configuration, all available profiles, and any temporary overrides.
+</Info>
+
+### Instance Initialization
+
+From `lib.rs:58`:
+
+```rust
+impl Instance {
+    pub fn new(config: Config, config_path: &Path, profiles_path: &Path) -> Instance {
+        let profiles = parse_profiles(&config, profiles_path);
+        Instance {
+            profiles_path: PathBuf::from(profiles_path),
+            config_path: PathBuf::from(config_path),
+            config,
+            profiles_info: ProfilesInfo {
+                profiles,
+                ..Default::default()
+            },
+            temporary_override: None,
+        }
+    }
+}
+```
+
+When initialized, the Instance:
+1. Loads the configuration from `/etc/power-options/config.toml`
+2. Parses all profile files from `/etc/power-options/profiles/`
+3. Sets up the profile management system
+
+## power-daemon-mgr CLI Tool
+
+The `power-daemon-mgr` binary serves dual purposes:
+
+### 1. Daemon Mode
+
+Runs as a background service managing power profiles:
+
+```rust main.rs:147
+async fn daemon() {
+    proctitle::set_title("power-daemon");
+    // Daemon initialization continues...
+}
+```
+
+From `main.rs:93`:
+
+```rust
+pub const CONFIG_FILE: &str = "/etc/power-options/config.toml";
+pub const PROFILES_DIRECTORY: &str = "/etc/power-options/profiles";
+```
+
+### 2. CLI Commands
+
+Provides commands for managing the daemon:
+
+```rust main.rs:30
+enum OpMode {
+    Setup { root: PathBuf },
+    GenerateBaseFiles { /* ... */ },
+    ListProfiles,
+    SetProfileOverride { profile_name: String },
+    ResetProfileOverride,
+    Daemon,
+    RefreshFull,
+    RefreshUSB,
+    RefreshPCI,
+    PrintSystemInfo,
+}
+```
+
+<CodeGroup>
+
+```bash List Profiles
+power-daemon-mgr list-profiles
+```
+
+```bash Set Override
+power-daemon-mgr set-profile-override "Performance"
+```
+
+```bash Reset Override
+power-daemon-mgr reset-profile-override
+```
+
+```bash Refresh Settings
+power-daemon-mgr refresh-full
+```
+
+</CodeGroup>
+
+## D-Bus Communication System
+
+Power Options uses D-Bus for inter-process communication between the daemon and frontends.
+
+### Architecture Flow
+
+```mermaid
+graph LR
+    A[GTK/WebView Frontend] -->|D-Bus| B[power-daemon-mgr]
+    B -->|Manages| C[Instance]
+    C -->|Applies| D[System Settings]
+    C -->|Reads| E[Config Files]
+```
+
+### Communication Client
+
+From `main.rs:111`:
+
+```rust
+OpMode::ListProfiles => {
+    println!(
+        "{:?}",
+        ControlClient::new()
+            .await
+            .expect("Could not create control client")
+            .get_config()
+            .await
+            .expect("Could not obtain config")
+            .profiles
+    );
+}
+```
+
+The `ControlClient` provides async methods for:
+- Getting current configuration
+- Setting profile overrides
+- Removing profile overrides
+- Triggering profile updates
+
+### Communication Server
+
+From `lib.rs:18`:
+
+```rust
+use power_daemon::communication::server::CommunicationServer;
+```
+
+The `CommunicationServer` exposes D-Bus methods that frontends can call to:
+- Query active profile
+- List available profiles
+- Change configuration
+- Trigger system refreshes
+
+<Tip>
+D-Bus communication allows multiple frontends (GTK, WebView, tray applet) to control the same daemon simultaneously.
+</Tip>
+
+## Configuration and Profile Paths
+
+All configuration is stored in `/etc/power-options/`:
+
+### Directory Structure
+
+```
+/etc/power-options/
+├── config.toml              # Main configuration
+└── profiles/                # Profile directory
+    ├── Powersave.toml
+    ├── Powersave++.toml
+    ├── Balanced.toml
+    ├── Performance.toml
+    ├── Performance++.toml
+    └── Custom Profile.toml  # User-created profiles
+```
+
+### Configuration File
+
+From `config.rs:8`:
+
+```rust
+pub struct Config {
+    pub ac_profile: String,
+    pub bat_profile: String,
+    pub profile_override: Option<String>,
+    pub profiles: Vec<String>,
+}
+```
+
+Example `config.toml`:
+
+```toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+profile_override = null
+profiles = [
+    "Powersave++",
+    "Powersave",
+    "Balanced",
+    "Performance",
+    "Performance++"
+]
+```
+
+<Note>
+The `profiles` array determines which profile files are loaded and the order they appear in frontends.
+</Note>
+
+## Profile Update Cycle
+
+When a profile needs to be applied:
+
+### Full Update
+
+From `lib.rs:92`:
+
+```rust
+pub fn update_full(&mut self) {
+    self.profiles_info.active_profile = self.pick_profile();
+    self.profiles_info.get_active_profile().apply_all();
+}
+```
+
+<Steps>
+  <Step title="Pick Profile">
+    Determine which profile should be active based on:
+    - Temporary override (highest priority)
+    - Persistent override from config
+    - AC/battery status and corresponding profile
+  </Step>
+  <Step title="Apply Settings">
+    Apply all settings from the selected profile in parallel
+  </Step>
+</Steps>
+
+### Reduced Update
+
+From `lib.rs:97`:
+
+```rust
+pub fn update_reduced(&mut self, reduced_update: ReducedUpdate) {
+    self.profiles_info.active_profile = self.pick_profile();
+    self.profiles_info
+        .get_active_profile()
+        .apply_reduced(&reduced_update);
+}
+```
+
+Reduced updates target specific subsystems:
+
+```rust lib.rs:27
+pub enum ReducedUpdate {
+    None,
+    Sleep,
+    CPU,
+    CPUCores,
+    Screen,
+    Radio,
+    Network,
+    USB,     // When USB device added/removed
+    PCI,     // When PCI device added/removed
+    // ... more variants
+}
+```
+
+<Info>
+Reduced updates optimize performance by only updating affected subsystems when hardware changes or specific settings are modified.
+</Info>
+
+## System Setup
+
+The daemon includes setup commands for initial installation:
+
+```rust main.rs:103
+OpMode::Setup { root } => setup(&root),
+OpMode::GenerateBaseFiles { path, program_path, verbose_daemon } => 
+    generate_base_files(&path, &program_path, verbose_daemon),
+```
+
+### Setup Process
+
+1. **Generate base files** - Creates systemd service files
+2. **Create directories** - Sets up `/etc/power-options/` structure
+3. **Generate profiles** - Creates default profiles based on system hardware
+4. **Configure daemon** - Installs and enables the systemd service
+
+<Warning>
+Setup requires root privileges to write to `/etc/` and configure systemd.
+</Warning>
+
+## Logging and Debugging
+
+The daemon includes comprehensive logging:
+
+```rust main.rs:70
+impl Log for StdoutLogger {
+    fn log(&self, record: &Record) {
+        let msg = format!(
+            "{} ==> [{}]: {}",
+            record.level(),
+            record.target(),
+            record.args()
+        );
+        // Color-coded output based on level
+    }
+}
+```
+
+Verbosity can be controlled:
+
+```bash
+# Normal operation
+power-daemon-mgr daemon
+
+# Verbose logging
+power-daemon-mgr -vvv daemon
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Profile System" icon="layer-group" href="/core-concepts/profiles">
+    Deep dive into how profiles work
+  </Card>
+  <Card title="Frontend Options" icon="desktop" href="/core-concepts/frontend-options">
+    Compare GTK, WebView, and tray frontends
+  </Card>
+</CardGroup>

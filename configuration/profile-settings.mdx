@@ -1,0 +1,589 @@
+---
+title: Profile Settings
+description: Understanding the structure and configuration of power profiles
+icon: "file-lines"
+---
+
+## Overview
+
+Power profiles are stored as individual TOML files in `/etc/power-options/profiles/`. Each profile defines a complete set of power management settings that can be applied to your system.
+
+## Profile Location
+
+```
+/etc/power-options/profiles/<profile-name>.toml
+```
+
+For example:
+- `/etc/power-options/profiles/Performance.toml`
+- `/etc/power-options/profiles/Powersave.toml`
+- `/etc/power-options/profiles/Balanced.toml`
+
+## Profile Structure
+
+### Basic Profile Fields
+
+<ParamField path="profile_name" type="string" required>
+  The name of the profile. Should match the filename (without `.toml` extension).
+  
+  ```toml
+  profile_name = "Performance"
+  ```
+</ParamField>
+
+<ParamField path="base_profile" type="string" optional>
+  Specifies a default profile type to inherit settings from. Valid values:
+  - `"Superpowersave"`
+  - `"Powersave"`
+  - `"Balanced"`
+  - `"Performance"`
+  - `"Ultraperformance"`
+  
+  When set, the profile starts with default values for that profile type, which you can then override with custom settings.
+  
+  ```toml
+  base_profile = "Balanced"
+  ```
+</ParamField>
+
+## Settings Categories
+
+Each profile contains multiple settings categories. All category fields are optional - only specify settings you want to configure.
+
+<AccordionGroup>
+  <Accordion title="sleep_settings" icon="bed">
+    Controls system sleep and screen timeout behavior.
+    
+    <ParamField path="turn_off_screen_after" type="integer" optional>
+      Time in minutes before turning off the screen due to inactivity.
+      
+      ```toml
+      [sleep_settings]
+      turn_off_screen_after = 15
+      ```
+    </ParamField>
+    
+    <ParamField path="suspend_after" type="integer" optional>
+      Time in minutes before suspending the system due to inactivity.
+      
+      ```toml
+      [sleep_settings]
+      suspend_after = 20
+      ```
+    </ParamField>
+    
+    <Note>Requires `xset` for screen timeout and `xautolock` for suspend timeout.</Note>
+  </Accordion>
+
+  <Accordion title="cpu_settings" icon="microchip">
+    Global CPU frequency scaling and performance settings.
+    
+    <ParamField path="mode" type="string" optional>
+      Scaling driver operation mode. Values:
+      - `"active"` - Hardware-controlled P-states (recommended)
+      - `"passive"` - OS-controlled P-states
+      - `"guided"` - Available on AMD systems
+      
+      Only supported on `intel_pstate` and `amd_pstate` drivers.
+    </ParamField>
+    
+    <ParamField path="governor" type="string" optional>
+      CPU frequency scaling governor. Common values:
+      - `"powersave"` - Focus on power efficiency
+      - `"performance"` - Maximum performance
+      - `"ondemand"` - Dynamic scaling based on load
+      - `"conservative"` - Gradual frequency changes
+      - `"schedutil"` - Scheduler-based scaling
+    </ParamField>
+    
+    <ParamField path="energy_perf_ratio" type="string" optional>
+      Energy/Performance Preference (EPP) or Energy Performance Bias (EPB). Values:
+      - `"performance"` - Maximum performance
+      - `"balance_performance"` - Favor performance
+      - `"default"` or `"normal"` - Balanced
+      - `"balance_power"` - Favor power saving
+      - `"power"` - Maximum power saving
+      
+      Systems without EPP will use EPB with automatic translation.
+    </ParamField>
+    
+    <ParamField path="min_freq" type="integer" optional>
+      Minimum CPU frequency in MHz.
+    </ParamField>
+    
+    <ParamField path="max_freq" type="integer" optional>
+      Maximum CPU frequency in MHz.
+    </ParamField>
+    
+    <ParamField path="min_perf_pct" type="integer" optional>
+      Minimum P-state percentage (0-100). Intel CPUs with `intel_pstate` only.
+    </ParamField>
+    
+    <ParamField path="max_perf_pct" type="integer" optional>
+      Maximum P-state percentage (0-100). Intel CPUs with `intel_pstate` only.
+    </ParamField>
+    
+    <ParamField path="boost" type="boolean" optional>
+      Enable CPU boost technology (Intel Turbo Boost or AMD Precision Boost).
+    </ParamField>
+    
+    <ParamField path="hwp_dyn_boost" type="boolean" optional>
+      Enable Hardware P-state (HWP) dynamic boost. Intel only, requires active mode.
+    </ParamField>
+    
+    ```toml
+    [cpu_settings]
+    mode = "active"
+    governor = "powersave"
+    energy_perf_ratio = "balance_performance"
+    boost = true
+    hwp_dyn_boost = true
+    ```
+  </Accordion>
+
+  <Accordion title="cpu_core_settings" icon="cpu">
+    Per-core CPU configuration for advanced control.
+    
+    <ParamField path="cores" type="array[CoreSetting]" optional>
+      Array of per-core settings. Each core can be individually configured.
+      
+      CoreSetting fields:
+      - `cpu_id` (integer, required) - CPU core ID
+      - `online` (boolean) - Enable/disable the core
+      - `max_frequency` (integer) - Max frequency in MHz
+      - `min_frequency` (integer) - Min frequency in MHz
+      - `governor` (string) - Frequency scaling governor
+      - `epp` (string) - Energy performance preference
+      
+      ```toml
+      [[cpu_core_settings.cores]]
+      cpu_id = 0
+      online = true
+      governor = "performance"
+      epp = "performance"
+      
+      [[cpu_core_settings.cores]]
+      cpu_id = 1
+      online = false
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="screen_settings" icon="display">
+    Screen resolution, refresh rate, and brightness.
+    
+    <ParamField path="resolution" type="string" optional>
+      Screen resolution (requires `xrandr`, X11 only).
+      
+      ```toml
+      [screen_settings]
+      resolution = "1920x1080"
+      ```
+    </ParamField>
+    
+    <ParamField path="refresh_rate" type="string" optional>
+      Screen refresh rate (requires `xrandr`, X11 only).
+      
+      ```toml
+      [screen_settings]
+      refresh_rate = "60"
+      ```
+    </ParamField>
+    
+    <ParamField path="brightness" type="integer" optional>
+      Screen brightness percentage 0-100 (requires `brightnessctl`).
+      
+      ```toml
+      [screen_settings]
+      brightness = 50
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="radio_settings" icon="signal">
+    Control wireless radio components.
+    
+    <ParamField path="block_wifi" type="boolean" optional>
+      Block/unblock WiFi radio.
+    </ParamField>
+    
+    <ParamField path="block_nfc" type="boolean" optional>
+      Block/unblock NFC radio.
+    </ParamField>
+    
+    <ParamField path="block_bt" type="boolean" optional>
+      Block/unblock Bluetooth radio.
+    </ParamField>
+    
+    ```toml
+    [radio_settings]
+    block_wifi = false
+    block_nfc = true
+    block_bt = true
+    ```
+  </Accordion>
+
+  <Accordion title="network_settings" icon="wifi">
+    Advanced network adapter power management (Intel cards with `iwlwifi` only).
+    
+    <ParamField path="disable_ethernet" type="boolean" optional>
+      Disable all ethernet adapters (requires `ifconfig`).
+    </ParamField>
+    
+    <ParamField path="disable_wifi_7" type="boolean" optional>
+      Disable WiFi 7 (802.11be).
+    </ParamField>
+    
+    <ParamField path="disable_wifi_6" type="boolean" optional>
+      Disable WiFi 6 (802.11ax).
+    </ParamField>
+    
+    <ParamField path="disable_wifi_5" type="boolean" optional>
+      Disable WiFi 5 (802.11ac).
+    </ParamField>
+    
+    <ParamField path="enable_power_save" type="boolean" optional>
+      Enable WiFi power saving mode.
+    </ParamField>
+    
+    <ParamField path="power_level" type="integer" optional>
+      Power level 0-5. Higher values favor performance over battery life.
+    </ParamField>
+    
+    <ParamField path="power_scheme" type="integer" optional>
+      Power scheme for Intel WiFi:
+      - `1` - Active (high performance)
+      - `2` - Balanced
+      - `3` - Low power
+    </ParamField>
+    
+    <ParamField path="enable_uapsd" type="boolean" optional>
+      Enable U-APSD (Unscheduled Automatic Power Save Delivery). May reduce performance.
+    </ParamField>
+    
+    ```toml
+    [network_settings]
+    enable_power_save = true
+    power_scheme = 2
+    power_level = 3
+    ```
+    
+    <Warning>Network settings require kernel module reload and only work with Intel WiFi cards using `iwlwifi`.</Warning>
+  </Accordion>
+
+  <Accordion title="aspm_settings" icon="bolt">
+    Active State Power Management for PCIe devices.
+    
+    <ParamField path="mode" type="string" optional>
+      ASPM policy. Values:
+      - `"default"` - BIOS defaults
+      - `"performance"` - Disable ASPM
+      - `"powersave"` - Enable all ASPM states
+      - `"powersupersave"` - Maximum power saving
+      
+      ```toml
+      [aspm_settings]
+      mode = "powersave"
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="pci_settings" icon="network-wired">
+    PCI device runtime power management.
+    
+    <ParamField path="enable_power_management" type="boolean" optional>
+      Enable runtime power management for PCI devices.
+    </ParamField>
+    
+    <ParamField path="whiteblacklist" type="WhiteBlackList" optional>
+      Filter which PCI devices to include/exclude.
+      
+      ```toml
+      [pci_settings]
+      enable_power_management = true
+      
+      [pci_settings.whiteblacklist]
+      list_type = "Blacklist"
+      items = ["0000:00:02.0"]
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="usb_settings" icon="usb">
+    USB device autosuspend and power management.
+    
+    <ParamField path="enable_pm" type="boolean" optional>
+      Enable USB autosuspend.
+    </ParamField>
+    
+    <ParamField path="autosuspend_delay_ms" type="integer" optional>
+      Delay in milliseconds before suspending idle USB devices.
+    </ParamField>
+    
+    <ParamField path="whiteblacklist" type="WhiteBlackList" optional>
+      Filter USB devices by vendor:product ID.
+      
+      ```toml
+      [usb_settings]
+      enable_pm = true
+      autosuspend_delay_ms = 2000
+      
+      [usb_settings.whiteblacklist]
+      list_type = "Blacklist"
+      items = ["046d:c52b"]  # Example: exclude a mouse
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="sata_settings" icon="hard-drive">
+    SATA link power management.
+    
+    <ParamField path="active_link_pm_policy" type="string" optional>
+      SATA link power management policy. Values:
+      - `"max_performance"` - No power management
+      - `"medium_power"` - Balanced
+      - `"min_power"` - Maximum power saving
+      
+      ```toml
+      [sata_settings]
+      active_link_pm_policy = "min_power"
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="kernel_settings" icon="terminal">
+    Linux kernel power-related parameters.
+    
+    <ParamField path="disable_nmi_watchdog" type="boolean" optional>
+      Disable NMI watchdog to save power.
+    </ParamField>
+    
+    <ParamField path="vm_writeback" type="integer" optional>
+      VM dirty writeback time in seconds (value is multiplied by 100 centiseconds).
+    </ParamField>
+    
+    <ParamField path="laptop_mode" type="integer" optional>
+      Laptop mode setting. Higher values increase power savings.
+    </ParamField>
+    
+    ```toml
+    [kernel_settings]
+    disable_nmi_watchdog = true
+    vm_writeback = 15
+    laptop_mode = 2
+    ```
+  </Accordion>
+
+  <Accordion title="firmware_settings" icon="memory">
+    ACPI firmware platform profile.
+    
+    <ParamField path="platform_profile" type="string" optional>
+      Platform profile exposed by firmware. Values:
+      - `"performance"` - Maximum performance
+      - `"balanced"` - Balanced mode
+      - `"low-power"` - Maximum power saving
+      
+      ```toml
+      [firmware_settings]
+      platform_profile = "balanced"
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="audio_settings" icon="volume">
+    Audio codec power saving.
+    
+    <ParamField path="idle_timeout" type="integer" optional>
+      Idle timeout in seconds before powering down audio codec.
+      
+      Supported on Intel HDA (`snd_hda_intel`) and AC97 (`snd_ac97_codec`) codecs.
+      
+      ```toml
+      [audio_settings]
+      idle_timeout = 1
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="gpu_settings" icon="rectangle-terminal">
+    GPU frequency and power state control.
+    
+    **Intel GPU:**
+    <ParamField path="intel_min" type="integer" optional>
+      Minimum GPU frequency in MHz.
+    </ParamField>
+    
+    <ParamField path="intel_max" type="integer" optional>
+      Maximum GPU frequency in MHz.
+    </ParamField>
+    
+    <ParamField path="intel_boost" type="integer" optional>
+      GPU boost frequency in MHz.
+    </ParamField>
+    
+    **AMD GPU:**
+    <ParamField path="amd_dpm_perf_level" type="string" optional>
+      DPM performance level (for `amdgpu` and `radeon` drivers).
+    </ParamField>
+    
+    <ParamField path="amd_dpm_power_state" type="string" optional>
+      DPM power state (for `radeon` driver).
+    </ParamField>
+    
+    <ParamField path="amd_power_profile" type="string" optional>
+      Power profile (for legacy `radeon` driver).
+    </ParamField>
+    
+    ```toml
+    [gpu_settings]
+    intel_min = 300
+    intel_max = 1200
+    ```
+  </Accordion>
+
+  <Accordion title="rapl_settings" icon="bolt-lightning">
+    Intel Running Average Power Limit (RAPL) settings.
+    
+    Each RAPL interface (package, core, uncore) can have power limits configured.
+    
+    <ParamField path="package" type="IntelRaplInterfaceSettings" optional>
+      CPU package power limits.
+    </ParamField>
+    
+    <ParamField path="core" type="IntelRaplInterfaceSettings" optional>
+      CPU core power limits.
+    </ParamField>
+    
+    <ParamField path="uncore" type="IntelRaplInterfaceSettings" optional>
+      Uncore (integrated GPU, memory controller) power limits.
+    </ParamField>
+    
+    Each interface supports:
+    - `long_term_limit` (integer) - Long term power limit in watts
+    - `short_term_limit` (integer) - Short term power limit in watts
+    - `peak_power_limit` (integer) - Peak power limit in watts
+    
+    ```toml
+    [rapl_settings.package]
+    long_term_limit = 15
+    short_term_limit = 25
+    
+    [rapl_settings.core]
+    long_term_limit = 10
+    ```
+    
+    <Note>RAPL settings only work on Intel CPUs with RAPL support.</Note>
+  </Accordion>
+</AccordionGroup>
+
+## Complete Profile Example
+
+Here's an example of a complete profile configuration:
+
+```toml
+profile_name = "MyCustomProfile"
+base_profile = "Balanced"
+
+[sleep_settings]
+turn_off_screen_after = 10
+suspend_after = 15
+
+[cpu_settings]
+mode = "active"
+governor = "powersave"
+energy_perf_ratio = "balance_power"
+boost = false
+
+[cpu_core_settings]
+# No per-core overrides
+
+[screen_settings]
+brightness = 40
+
+[radio_settings]
+block_nfc = true
+block_bt = true
+
+[network_settings]
+enable_power_save = true
+power_scheme = 2
+
+[aspm_settings]
+mode = "powersave"
+
+[pci_settings]
+enable_power_management = true
+
+[usb_settings]
+enable_pm = true
+autosuspend_delay_ms = 2000
+
+[sata_settings]
+active_link_pm_policy = "min_power"
+
+[kernel_settings]
+disable_nmi_watchdog = true
+vm_writeback = 15
+
+[firmware_settings]
+platform_profile = "low-power"
+
+[audio_settings]
+idle_timeout = 1
+
+[gpu_settings]
+intel_max = 800
+
+[rapl_settings]
+# No RAPL limits configured
+```
+
+## Profile Inheritance
+
+When you specify a `base_profile`, your profile inherits all default settings for that profile type, and you only need to specify the settings you want to override.
+
+For example:
+
+```toml
+profile_name = "CustomPowersave"
+base_profile = "Powersave"
+
+# Only override specific settings
+[cpu_settings]
+max_perf_pct = 80  # Lower than default Powersave
+
+[screen_settings]
+brightness = 30  # Even lower brightness
+```
+
+This profile will inherit all Powersave defaults but apply your custom overrides.
+
+## Creating a New Profile
+
+1. Copy an existing profile as a starting point:
+   ```bash
+   sudo cp /etc/power-options/profiles/Balanced.toml /etc/power-options/profiles/MyProfile.toml
+   ```
+
+2. Edit the profile:
+   ```bash
+   sudo nano /etc/power-options/profiles/MyProfile.toml
+   ```
+
+3. Update the `profile_name` field to match the filename
+
+4. Modify settings as needed
+
+5. Add the profile to `config.toml`:
+   ```bash
+   sudo nano /etc/power-options/config.toml
+   ```
+   
+   Add `"MyProfile"` to the `profiles` array
+
+6. The profile is now available for use
+
+## See Also
+
+- [Configuration File](/configuration/config-file) - Learn about the main config.toml
+- [Power Saving Options](/configuration/power-saving-options) - Detailed reference for each setting

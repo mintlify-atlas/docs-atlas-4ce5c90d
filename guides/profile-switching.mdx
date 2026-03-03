@@ -1,0 +1,310 @@
+---
+title: Profile Switching
+description: Learn how to switch between power profiles automatically and manually
+---
+
+## Overview
+
+Power Options provides flexible profile switching with support for automatic AC/Battery detection, temporary overrides, and persistent profile selection.
+
+From README.md:27-34, the profile system supports:
+- Multiple profiles (not just AC and Battery)
+- User-selectable profiles for Battery and AC power states
+- Temporary profile overrides
+- Persistent overrides that survive reboots
+
+## Automatic AC/Battery Switching
+
+Power Options automatically switches between profiles based on your power source:
+
+- **On Battery**: Uses the configured Battery profile
+- **On AC Power**: Uses the configured AC profile
+
+You can configure which profiles are used for each power state through the GUI frontends.
+
+<Note>
+  The automatic switching happens immediately when you plug in or unplug your AC adapter.
+</Note>
+
+## Command-Line Profile Management
+
+From main.rs:30-60, the following commands are available:
+
+### List Available Profiles
+
+View all profiles currently available on your system:
+
+```bash
+power-daemon-mgr list-profiles
+```
+
+From main.rs:111-122, this command queries the daemon and displays all profile names.
+
+**Example output:**
+```
+["Powersave++", "Powersave", "Balanced", "Performance", "Performance++", "Gaming", "Silent"]
+```
+
+### Set a Temporary Profile Override
+
+From main.rs:51-52, override the current profile temporarily:
+
+```bash
+power-daemon-mgr set-profile-override "Profile Name"
+```
+
+From main.rs:123-128, this creates a temporary override that takes precedence over automatic AC/Battery switching.
+
+**Examples:**
+
+```bash
+# Switch to Performance mode for a gaming session
+power-daemon-mgr set-profile-override "Performance++"
+
+# Use a custom silent profile for a meeting
+power-daemon-mgr set-profile-override "Silent"
+
+# Maximize battery life
+power-daemon-mgr set-profile-override "Powersave++"
+```
+
+<Note>
+  Temporary overrides remain active until you reset them or reboot the system.
+</Note>
+
+### Reset Profile Override
+
+From main.rs:54, return to automatic AC/Battery profile switching:
+
+```bash
+power-daemon-mgr reset-profile-override
+```
+
+From main.rs:129-134, this removes any active profile override and restores automatic switching based on power source.
+
+**Example:**
+
+```bash
+# After gaming, return to automatic switching
+power-daemon-mgr reset-profile-override
+```
+
+## Temporary vs Persistent Overrides
+
+### Temporary Overrides
+
+From README.md:32-33, temporary overrides:
+- Are set using `set-profile-override`
+- Take effect immediately
+- Override automatic AC/Battery switching
+- Are cleared on reboot
+- Are cleared when you run `reset-profile-override`
+
+**Use case:** Quick profile changes for specific tasks (gaming, presentations, travel)
+
+### Persistent Overrides
+
+From README.md:34, persistent overrides:
+- Are configured through the GUI frontends
+- Survive system reboots
+- Can be configured as default AC or Battery profiles
+- Override the system defaults permanently
+
+**Use case:** Setting your preferred default profiles that differ from the auto-generated ones
+
+## Using GUI Frontends for Profile Switching
+
+Power Options provides two GUI frontends for easier profile management.
+
+### GTK Frontend
+
+From README.md:43-48, the native GTK frontend provides:
+- Simple, lightweight interface
+- Quick profile switching
+- AC/Battery profile configuration
+- System tray integration (with power-options-tray)
+
+### WebView Frontend
+
+From README.md:50-55, the WebView frontend offers:
+- Advanced options and greater control
+- Detailed profile configuration
+- All settings in one interface
+- Ideal for power users
+
+<Note>
+  Both frontends provide a more user-friendly way to manage profiles compared to command-line tools.
+</Note>
+
+## Profile Switching Workflow Examples
+
+### Scenario 1: Daily Laptop Use
+
+```bash
+# Morning: Start work on battery with Balanced profile (automatic)
+# System uses configured Battery profile
+
+# Lunch: Plug in to AC power
+# System automatically switches to configured AC profile
+
+# Afternoon meeting: Need quiet operation
+power-daemon-mgr set-profile-override "Silent"
+
+# After meeting: Return to normal operation
+power-daemon-mgr reset-profile-override
+
+# Evening: Unplug and go home
+# System automatically switches to Battery profile
+```
+
+### Scenario 2: Gaming Session
+
+```bash
+# Before gaming: Switch to maximum performance
+power-daemon-mgr set-profile-override "Performance++"
+
+# During gaming: Profile remains active regardless of AC/Battery state
+# The override takes precedence
+
+# After gaming: Return to automatic power management
+power-daemon-mgr reset-profile-override
+```
+
+### Scenario 3: Travel Mode
+
+```bash
+# At airport: Maximize battery life
+power-daemon-mgr set-profile-override "Powersave++"
+
+# On plane: Profile stays active for entire flight
+
+# At hotel: Plug in and reset to normal
+power-daemon-mgr reset-profile-override
+# System now uses AC profile
+```
+
+### Scenario 4: Presentation Mode
+
+```bash
+# Before presentation: Ensure screen stays on and performance is good
+power-daemon-mgr set-profile-override "Performance"
+
+# During presentation: No automatic screen shutoff or power saving
+
+# After presentation: Return to automatic mode
+power-daemon-mgr reset-profile-override
+```
+
+## Integration with Scripts and Automation
+
+You can integrate profile switching into scripts:
+
+### Automatic Gaming Profile
+
+```bash
+#!/bin/bash
+# launch-game.sh
+
+# Switch to performance mode
+power-daemon-mgr set-profile-override "Performance++"
+
+# Launch the game
+steam -applaunch 123456
+
+# When game exits, restore automatic switching
+power-daemon-mgr reset-profile-override
+```
+
+### Work Hours Profile
+
+```bash
+#!/bin/bash
+# Use with cron to automatically switch profiles during work hours
+
+# At 9 AM: Switch to Balanced
+power-daemon-mgr set-profile-override "Balanced"
+
+# At 5 PM: Switch to Powersave
+power-daemon-mgr set-profile-override "Powersave"
+```
+
+<Warning>
+  When creating scripts that set profile overrides, always ensure there's a way to reset the override, either automatically or manually.
+</Warning>
+
+## System Tray Integration
+
+From README.md:102-103 and main.rs, the system tray component provides:
+
+- Quick profile switching from the system tray
+- Visual indication of current profile
+- One-click access to common profiles
+- Right-click menu for all available profiles
+
+**Installation:**
+
+```bash
+# Via DistroPack (recommended)
+# Visit: https://distropack.dev/Install/Package/TheAlexDev23/power-options/power-options-tray
+
+# Via AUR (Arch Linux)
+yay -S power-options-tray
+
+# From source
+git clone https://github.com/TheAlexDev23/power-options/ --depth=1
+cd power-options/scripts
+chmod +x *.sh
+./install-tray.sh
+./setup.sh
+```
+
+## Troubleshooting Profile Switching
+
+### Profile Override Not Working
+
+If a profile override doesn't take effect:
+
+```bash
+# Verify the profile exists
+power-daemon-mgr list-profiles
+
+# Check if daemon is running
+sudo systemctl status power-options
+
+# Try a full refresh
+power-daemon-mgr refresh-full
+```
+
+### Automatic Switching Not Working
+
+If AC/Battery switching doesn't work:
+
+```bash
+# Ensure acpid is running
+sudo systemctl status acpid
+
+# Restart acpid and power-options
+sudo systemctl restart acpid
+sudo systemctl restart power-options
+```
+
+From setup.sh:3 and update.sh:1, the acpid service must be restarted after installation.
+
+### Profile Changes Not Applying
+
+From main.rs:135-140, use refresh commands to force updates:
+
+```bash
+# Full system refresh
+power-daemon-mgr refresh-full
+
+# Refresh specific components
+power-daemon-mgr refresh-usb
+power-daemon-mgr refresh-pci
+```
+
+## Next Steps
+
+- Create [custom profiles](/guides/creating-custom-profiles) for your specific needs
+- Configure [system integration](/guides/system-integration) for automatic startup
+- Check [troubleshooting](/guides/troubleshooting) for common issues

@@ -1,0 +1,211 @@
+---
+title: Configuration File
+description: Understanding and modifying the main config.toml file
+icon: "gear"
+---
+
+## Overview
+
+The main configuration file for Power Options is located at `/etc/power-options/config.toml`. This file controls which power profiles are active for AC and battery power, and manages the list of available profiles.
+
+## File Location
+
+```
+/etc/power-options/config.toml
+```
+
+## Configuration Structure
+
+The config file contains the following fields:
+
+<ParamField path="ac_profile" type="string" required>
+  The name of the profile to use when the device is connected to AC power.
+  
+  **Default:** `"Performance"`
+  
+  ```toml
+  ac_profile = "Performance"
+  ```
+</ParamField>
+
+<ParamField path="bat_profile" type="string" required>
+  The name of the profile to use when the device is running on battery power.
+  
+  **Default:** `"Powersave"`
+  
+  ```toml
+  bat_profile = "Powersave"
+  ```
+</ParamField>
+
+<ParamField path="profile_override" type="string" optional>
+  Temporarily override the automatic profile selection. When set, this profile will be used regardless of AC/battery state.
+  
+  Set to `None` to disable the override and return to automatic profile switching.
+  
+  ```toml
+  profile_override = "Ultraperformance"
+  ```
+</ParamField>
+
+<ParamField path="profiles" type="array[string]" required>
+  List of all available profile names. Each profile name corresponds to a TOML file in `/etc/power-options/profiles/`.
+  
+  **Default profiles:** `["Superpowersave", "Powersave", "Balanced", "Performance", "Ultraperformance"]`
+  
+  ```toml
+  profiles = ["Superpowersave", "Powersave", "Balanced", "Performance", "Ultraperformance", "CustomProfile"]
+  ```
+</ParamField>
+
+## Example Configuration
+
+Here's a complete example of `config.toml`:
+
+```toml
+ac_profile = "Performance"
+bat_profile = "Powersave"
+profile_override = None
+
+profiles = [
+    "Superpowersave",
+    "Powersave",
+    "Balanced",
+    "Performance",
+    "Ultraperformance"
+]
+```
+
+## Modifying the Configuration
+
+### Using the GUI
+
+The easiest way to modify the configuration is through the Power Options GUI (GTK or WebView frontend), which provides an intuitive interface for switching profiles and managing overrides.
+
+### Manual Editing
+
+1. Open the config file with your preferred text editor (requires root privileges):
+   ```bash
+   sudo nano /etc/power-options/config.toml
+   ```
+
+2. Make your changes to the TOML file
+
+3. Save the file
+
+4. The daemon will automatically detect the changes and apply the new configuration
+
+<Note>
+  The daemon monitors the config file for changes and reloads it automatically. You don't need to restart any services after editing.
+</Note>
+
+## Reloading Configuration
+
+The Power Options daemon automatically monitors the configuration file for changes. When you save modifications, the daemon will:
+
+1. Detect the file change
+2. Parse the new configuration
+3. Apply the appropriate profile based on the current power state
+
+If you encounter issues, you can manually restart the daemon:
+
+```bash
+sudo systemctl restart power-options-daemon
+```
+
+## Default Configuration Generation
+
+When Power Options is first installed, it automatically generates a default configuration by:
+
+1. Analyzing your system hardware (CPU, GPU, network cards, etc.)
+2. Creating optimized profiles based on the detected hardware
+3. Setting up sensible defaults for AC and battery profiles
+
+The default configuration includes:
+- **AC Profile:** Performance
+- **Battery Profile:** Powersave
+- **Profiles:** Superpowersave, Powersave, Balanced, Performance, Ultraperformance
+
+## Configuration Migration
+
+Power Options includes automatic configuration migration. If you update to a newer version that changes the config format:
+
+1. The daemon will detect the old format
+2. Automatically merge your custom settings with new default values
+3. Preserve your existing configuration where possible
+4. Log a warning about the migration in the system logs
+
+<Warning>
+  Always back up your configuration before major updates:
+  ```bash
+  sudo cp /etc/power-options/config.toml /etc/power-options/config.toml.backup
+  ```
+</Warning>
+
+## Adding Custom Profiles
+
+To add a custom profile to your configuration:
+
+1. Create a new profile TOML file in `/etc/power-options/profiles/`:
+   ```bash
+   sudo cp /etc/power-options/profiles/Balanced.toml /etc/power-options/profiles/MyCustom.toml
+   ```
+
+2. Edit the new profile file to customize settings
+
+3. Add the profile name to the `profiles` array in `config.toml`:
+   ```toml
+   profiles = [
+       "Superpowersave",
+       "Powersave",
+       "Balanced",
+       "Performance",
+       "Ultraperformance",
+       "MyCustom"
+   ]
+   ```
+
+4. The profile will now be available for selection in the GUI or can be set as `ac_profile` or `bat_profile`
+
+## Troubleshooting
+
+### Configuration Not Loading
+
+If your configuration changes aren't being applied:
+
+1. Check the system logs for parsing errors:
+   ```bash
+   journalctl -u power-options-daemon -n 50
+   ```
+
+2. Verify TOML syntax is correct:
+   ```bash
+   cat /etc/power-options/config.toml
+   ```
+
+3. Ensure profile files exist for all profiles listed in the `profiles` array:
+   ```bash
+   ls /etc/power-options/profiles/
+   ```
+
+### Profile Not Found
+
+If you see errors about a profile not being found:
+
+1. Verify the profile name matches the filename (without `.toml` extension)
+2. Check that the profile file exists in `/etc/power-options/profiles/`
+3. Ensure the profile is listed in the `profiles` array
+
+### Syntax Errors
+
+If you encounter TOML parsing errors:
+
+- Profile names and strings must be in quotes
+- Use `None` (not `null` or `""`) for optional fields you want to disable
+- Arrays must use square brackets `[]`
+- Check for missing commas in arrays
+
+## See Also
+
+- [Profile Settings](/configuration/profile-settings) - Learn about the structure of profile TOML files
+- [Power Saving Options](/configuration/power-saving-options) - Detailed reference for all available settings

@@ -1,0 +1,83 @@
+---
+title: Contributing
+description: How to contribute to Power Options development
+---
+
+Power Options welcomes contributions from the community. Whether you're fixing bugs, adding features, or testing experimental features, your help is appreciated.
+
+## Opening Issues
+
+One of the easiest ways to help is by opening issues when you encounter errors. This lets the developers know what to fix and allows future users with the same issue to find a fix for their problem.
+
+When opening an issue, please include:
+- Your Linux distribution and version
+- Power Options version
+- Steps to reproduce the problem
+- Relevant error messages or logs
+
+## Testing Experimental Features
+
+The `dev` branch will almost always have some experimental features that still remain to be merged into the `main` branch. If your hardware supports those features, the developers will be really grateful if you could test them in your system and inform of potential issues.
+
+<Note>
+Using the Power Options Discord server is recommended for testing experimental features and coordinating with developers.
+</Note>
+
+<Steps>
+  <Step title="Check out the dev branch">
+    ```bash
+    git checkout dev
+    git pull origin dev
+    ```
+  </Step>
+  
+  <Step title="Build and test">
+    Build the project using the appropriate install script and test the experimental features on your system.
+  </Step>
+  
+  <Step title="Report findings">
+    Report any issues or successes on the Discord server or GitHub issues.
+  </Step>
+</Steps>
+
+## Porting to New Platforms
+
+Linux is a large ecosystem with alternatives for almost everything. While Power Options was built to be used with the most popular Linux software, you can help by porting Power Options to other alternatives that you use by opening pull requests.
+
+Examples of porting opportunities:
+- Porting away from systemd
+- Adding X11-exclusive features to Wayland
+- Supporting additional audio drivers beyond Intel cards
+- Supporting additional network cards beyond iwlwifi-compatible cards
+- Extending GPU support beyond Intel and AMD
+
+## Pull Request Guidelines
+
+When submitting a pull request:
+
+1. **Fork the repository** and create your branch from `main`
+2. **Test your changes** on your system before submitting
+3. **Follow the existing code style** used in the project
+4. **Write clear commit messages** that describe what and why
+5. **Update documentation** if you're adding new features
+6. **Keep PRs focused** - one feature or fix per PR when possible
+
+<Note>
+Make sure to test that your changes don't break existing functionality, especially when modifying core daemon logic or profile application.
+</Note>
+
+## Join the Community
+
+Connect with other contributors and users on the Power Options Discord server:
+
+[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/KyZt97MvdU)
+
+The Discord server is the best place to:
+- Ask questions about development
+- Coordinate testing of experimental features
+- Discuss potential new features
+- Get help with your contributions
+
+## Code of Conduct
+
+Be respectful and constructive in all interactions. Power Options is an open source project built by volunteers, and maintaining a positive community is essential.
