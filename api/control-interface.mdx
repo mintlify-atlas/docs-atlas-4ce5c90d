@@ -201,8 +201,8 @@ pub async fn update_reduced(&self, reduced_update: ReducedUpdate) -> zbus::Resul
 - `Sleep`: Sleep and screen timeout settings
 - `CPU`: CPU frequency and power settings
 - `CPUCores`: Per-core CPU settings
-- `SingleCPUCore(u8)`: Single CPU core settings
-- `MultipleCPUCores(Vec<u8>)`: Multiple CPU cores
+- `SingleCPUCore(u32)`: Single CPU core settings
+- `MultipleCPUCores(Vec<u32>)`: Multiple CPU cores
 - `Screen`: Screen brightness and settings
 - `Radio`: Wireless radio settings
 - `Network`: Network power management
@@ -344,6 +344,46 @@ pub async fn update_profile_reduced(
 ```
 
 Update a profile and apply only specified settings.
+
+### set_reduced_update
+
+```rust
+pub async fn set_reduced_update(&self, reduced_update: ReducedUpdate) -> zbus::Result<()>
+```
+
+Set a reduced update mode to optimize profile changes. When set, subsequent profile updates will only apply the specified subset of settings instead of all settings.
+
+<ParamField path="reduced_update" type="ReducedUpdate" required>
+  Type of settings to update (e.g., CPU, GPU, Network)
+</ParamField>
+
+**D-Bus Method**: `set_reduced_update(reduced_update: String) -> ()`
+
+**Example**:
+
+```rust
+use power_daemon::ReducedUpdate;
+
+// Only update CPU settings on subsequent changes
+client.set_reduced_update(ReducedUpdate::CPU).await?;
+```
+
+### reset_reduced_update
+
+```rust
+pub async fn reset_reduced_update(&self) -> zbus::Result<()>
+```
+
+Reset reduced update mode back to full updates. After calling this, all profile changes will apply all settings.
+
+**D-Bus Method**: `reset_reduced_update() -> ()`
+
+**Example**:
+
+```rust
+// Return to full updates
+client.reset_reduced_update().await?;
+```
 
 ## Error Handling
 
